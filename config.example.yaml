@@ -1,0 +1,77 @@
+# ==============================================================================
+# QM2 AI Companion: Workflow Configuration Example
+#
+# Instructions:
+# 1. Copy this file to 'config.yaml' in your working directory.
+# 2. Fill in your cycle, experiment, sample name, and calibrated parameters.
+# 3. Do NOT commit sensitive user credentials or private tokens to this file.
+# ==============================================================================
+
+cycle: "2026-2"
+experiment: "gomez-al-4850-a"
+sample_name: "FeTe2"
+sample_id: "FeTe2-5A"
+
+# Storage paths on CLASSE cluster
+paths:
+  raw_root: "/nfs/chess/id4b/{cycle}/{experiment}/raw6M/{sample_name}/{sample_id}"
+  processed_root: "/nfs/chess/id4baux/{cycle}/{experiment}/processed_old_way/{sample_name}/{sample_id}"
+  spec_file: "/nfs/chess/id4b/{cycle}/{experiment}/{sample_name}"
+  calibrations_dir: "/nfs/chess/id4baux/{cycle}/{experiment}/calibrations"
+  scripts_dir: "/nfs/chess/id4baux/{cycle}/{experiment}/scripts/{sample_id}"
+  codebase_dir: "{workspace}/chess-legacy-reduction/scripts"
+  # Beamline metadata directory containing user input {sample_name}.json files
+  # (Highest priority source for initial lattice parameters: a=..., b=..., etc.)
+  metadata_dir: "/nfs/chess/id4baux/{cycle}/{experiment}/metadata"
+
+# Detector calibration files
+calibrations:
+  poni_file: "/nfs/chess/id4baux/{cycle}/{experiment}/calibrations/ceO2_15keV_trans.poni"
+  mask_file: "/nfs/chess/id4baux/{cycle}/{experiment}/calibrations/mask_trans.edf"
+
+# Crystallography & Reciprocal Space Grid
+# Note: unit_cell here serves as a fallback if {sample_name}.json is not present in metadata_dir.
+crystallography:
+  unit_cell: "3.73970,3.73970,5.77800,90,90,120"
+  key_temperatures: [15.0, 100.0, 281.0] # Coldest, user critical T, and warmest
+  grid_limits:
+    hlim: 3.0
+    hstep: 0.01
+    klim: 3.0
+    kstep: 0.01
+    llim: 3.5
+    lstep: 0.02
+
+# Reduction Engine & Fastpath Tiers
+reduction:
+  engine: "streaming"       # "streaming" (stream_hkl.py, 0 GB disk scratch) or "legacy" (stack_em_all + Pil6M)
+  default_tier: "lite"      # "litest" (1-rot, <5 min), "lite" (3-rot, ~14 min), "archival" (fine 0.01)
+  lite_stride: 2
+  lite_step: 0.05
+  parallel_io_workers: 24
+
+# Fast-path speedup options for orientation solving
+fastpath:
+  frames: 300   # Set to 300 frames for ultra-fast DIALS wedge solving (28.5 s)
+  stride: 1     # Set to 2 or 3 to sub-sample frames across the sweep
+
+
+# Cluster Scheduler Governance (Sun Grid Engine)
+scheduler:
+  type: "sge"
+  user: "${USER}"
+  max_cpu_jobs: 3  # Strict limit: max 3 outstanding CPU jobs in all.q
+  poll_interval_seconds: 30
+  cpu_queue: "all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*"
+  default_cpu_mem: "200G"
+  default_cpu_slots: 32
+
+# File stability & completion rules
+stability:
+  observation_window_seconds: 30 # Seconds without file modification before declaring scan stable
+  expected_frames_per_sweep: 3651
+
+# Automation mode
+automation:
+  mode: "manual_approval" # Options: observe_only, manual_approval, low_risk_auto
+  require_human_orm_gate: true # Always true per user rule
