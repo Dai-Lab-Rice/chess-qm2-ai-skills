@@ -160,6 +160,9 @@ def run_fastpath(args):
             "--unitcell", args.unit_cell,
             "--codebase", args.codebase
         ]
+        if args.use_local_max:
+            cmd_orm.append("--use-local-max")
+            cmd_orm.extend(["--min-dist-px", str(args.min_dist_px)])
         run_cmd(cmd_orm, f"Headless Orientation Matrix Solving at {warmest_temp}K")
         clean_temp_val = float(str(warmest_temp).replace("p", "."))
         clean_temp = int(clean_temp_val) if clean_temp_val.is_integer() else clean_temp_val
@@ -369,6 +372,10 @@ def main():
     parser.add_argument("--force-stack", action="store_true", help="Re-run stacking even if stack1.nxs exists")
     parser.add_argument("--force-orm", action="store_true", help="Re-run ORM solver even if ormatrix_auto.nxs exists")
     parser.add_argument("--force-hkl", action="store_true", help="Re-run HKL conversion even if 1rot_hkli.nxs exists")
+    parser.add_argument("--use-local-max", action="store_true",
+                        help="Use 2D local maxima filtering and 3D non-maximum suppression in orm_solver")
+    parser.add_argument("--min-dist-px", type=int, default=9,
+                        help="Minimum pixel distance for local maxima filtering (default: 9px)")
 
     args = parser.parse_args()
 

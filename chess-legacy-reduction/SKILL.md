@@ -267,6 +267,28 @@ For environments where streaming is not deployed or monolithic disk stacks are e
 3. **Convert Volumes**: `Pil6M_HKLConv_3D_2022_1rot.py` $\rightarrow$ `1rot_hkli.nxs` or `3rot.py` $\rightarrow$ `3rot_hkli.nxs`.
 4. **Clean Scratch**: Once converted, delete monolithic `stack*.nxs` files to reclaim disk space.
 
+### 4.3 Peak Finding Strategies in `orm_solver.py` (`--use-local-max` vs. Legacy Thresholding)
+
+When solving the orientation matrix with `orm_solver.py`, finding a representative set of 50–150 distinct Bragg reflections across the 3D CBF stack is critical for basinhopping convergence. Two peak detection strategies are available:
+
+1. **2D Local Maxima & 3D Non-Maximum Suppression (`--use-local-max`) [RECOMMENDED FOR THIN FILMS & STRONG SCATTERERS]**:
+   - **Mechanism**: Evaluates each 2D $\phi$ detector frame using `scipy.ndimage.maximum_filter` with a spatial footprint (`--min-dist-px`, default: 9 px). Merges candidates across adjacent $\phi$ rotation frames using spatial grid hashing ($O(N)$), then sorts candidate reflections by intensity and takes the top distinct reflections (`[:upper_bound]`).
+   - **Why It Matters**: Strong synchrotron Bragg reflections span 50–200 contiguous pixels across several $\phi$ frames. Global thresholding returns clusters of redundant pixels from the same 1–2 saturated peaks, which degenerates basinhopping. `--use-local-max` guarantees that each candidate in `peaklist1.npy` represents a unique physical Bragg centroid.
+   - **CLI Invocations**:
+     ```bash
+     python chess-legacy-reduction/scripts/orm_solver.py \
+       --projectdir /path/to/proc/ \
+       --unitcell "4.7607,4.7607,12.9947,90,90,120" \
+       --use-local-max \
+       --min-dist-px 9 \
+       --upper-bound 150
+     ```
+
+2. **Legacy Global Intensity Thresholding (Default)**:
+   - Uses a global scalar cutoff `percofmin` relative to detector maximum intensity (`Iall > percofmin * peaksmax`).
+   - If pixel count falls outside `[lower_bound, upper_bound]`, it iteratively increments (`percofmin += 0.02`) or bisects `percofmin`.
+   - Useful for weak or homogeneous scatterers where peaks are sparse.
+
 
 - **Audit Log (`pipeline_status.json`)**: Persistent JSON ledger tracking configuration, temperature status, timestamps, and ORM verification state. Inspect via:
   ```bash
