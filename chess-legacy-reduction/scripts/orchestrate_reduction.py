@@ -95,11 +95,11 @@ def run_fastpath(args):
     if not temperatures:
         raise RuntimeError(f"No temperature folders found in {raw_root}")
 
-    warmest_temp = temperatures[-1]
+    warmest_temp = str(args.temperature) if args.temperature else temperatures[-1]
     print(f"\n=======================================================")
     print(f"FAST-PATH VERIFICATION RUN: Sample {args.sample_id}")
     print(f"Detected {len(temperatures)} temperatures: {temperatures}")
-    print(f"Warmest temperature selected for orientation: {warmest_temp} K")
+    print(f"Target temperature selected for orientation: {warmest_temp} K")
     print(f"=======================================================\n")
 
     # Initialize tracker
