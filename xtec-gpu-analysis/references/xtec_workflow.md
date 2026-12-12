@@ -18,18 +18,18 @@ XTEC automates the discovery of phase transitions, charge density waves (CDWs), 
   └── TempDependence.to_xtec() -> xtec_data.nxs
                  │
                  ▼
-      [Phase 1: Preprocessing (GPU via qsub -l cuda_free=1)]
+      [Phase 1: Preprocessing (GPU via qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16)]
       ├── Mask_Zeros (filter dead pixels)
       └── Threshold_Background (KL-divergence cutoff)
                  │
                  ▼
-      [Phase 2: Model Selection (GPU via qsub -l cuda_free=1)]
+      [Phase 2: Model Selection (GPU via qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16)]
       ├── BIC Sweep (k = 2 ... 14) Mode 'd' (Direct Voxel GMM)
       ├── BIC Sweep (k = 2 ... 14) Mode 's' (Peak-Averaged GMM)
       └── Knee / Minimum BIC Determination
                  │
                  ▼
-      [Phase 3: Clustering & Reordering (GPU via qsub -l cuda_free=1)]
+      [Phase 3: Clustering & Reordering (GPU via qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16)]
       ├── GMM Training (torchgmm, kmeans++ seed)
       └── Deterministic Reordering (descending low-T intensity)
                  │
@@ -110,12 +110,12 @@ print("Temperatures (K):", data['Te'].nxdata)
 
 ---
 
-## 3. Autonomous GPU Batch Execution (`qsub -l cuda_free=1`)
+## 3. Autonomous GPU Batch Execution (`qsub`)
 
 Once `xtec_data.nxs` is available, submit the autonomous clustering job to the Grid Engine GPU queue on `lnx4428`:
 
 ```bash
-qsub -l cuda_free=1 example_job_scripts/xtec-gpu-clustering.sh
+qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 example_job_scripts/xtec-gpu-clustering.sh
 ```
 
 ### 3.1 Autonomous Pipeline Inside the SGE Job

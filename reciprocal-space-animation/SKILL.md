@@ -10,6 +10,8 @@ description: >-
 
 # Reciprocal Space Animation Skill (`reciprocal-space-animation`)
 
+> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
+
 This skill provides operational standards, memory management protocols, and copy-paste-ready recipes for animating 3D reciprocal space volumes and temperature series into GIF or MP4 media using `matplotlib.animation` or `imageio`.
 
 ---

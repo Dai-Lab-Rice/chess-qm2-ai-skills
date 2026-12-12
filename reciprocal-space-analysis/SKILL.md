@@ -11,6 +11,8 @@ description: >-
 
 # 3D Reciprocal Space Analysis Master Skill (`reciprocal-space-analysis`)
 
+> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
+
 This skill provides comprehensive guidelines, mathematical formulas, and operational best practices for analyzing, indexing, comparing, and visualizing 3D reciprocal space diffraction datasets (e.g., from CHESS ID4B/QM2 beamlines or similar synchrotron/neutron facilities) using `nxs_analysis_tools`.
 
 ---

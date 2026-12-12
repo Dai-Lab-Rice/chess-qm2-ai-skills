@@ -5,6 +5,8 @@ description: Single-crystal diffraction data reduction and integration pipeline 
 
 # CHESS DIALS Data Reduction & Crystallographic Refinement Pipeline (`chess-dials-reduction`)
 
+> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
+
 This skill automates the data reduction of single-crystal synchrotron X-ray diffraction datasets collected on the Pilatus 6M detector at the **CHESS ID4B/QM2 beamline** using the **DIALS** (Diffraction Integration for Advanced Light Sources) processing framework.
 
 The output of this pipeline is a dual reflection bundle (`for_refinement/`) containing:
@@ -150,7 +152,7 @@ Submit Stage 1 as an SGE batch job from `lnx201` targeting compute nodes:
 
 ```bash
 qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
-     -l mem_free=64G -pe sge_pe 24 \
+     -l mem_free=200G -pe sge_pe 24 \
      example_job_scripts/dials-stage1-template.sh \
      "/nfs/chess/id4baux/{cycle}/{experiment}/dials/{sample}/{sample_id}/{temp}" \
      "/nfs/chess/id4b/{cycle}/{experiment}/raw6M/{sample}/{sample_id}/{temp}/scan_002" \
@@ -216,7 +218,7 @@ Submit the Stage 2 batch job to Sun Grid Engine (`qsub`):
 
 ```bash
 qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
-     -l mem_free=120G -pe sge_pe 24 \
+     -l mem_free=200G -pe sge_pe 24 \
      example_job_scripts/dials-stage2-template.sh \
      "/nfs/chess/id4baux/{cycle}/{experiment}/dials/{sample}/{sample_id}/{temp}" \
      "12" \

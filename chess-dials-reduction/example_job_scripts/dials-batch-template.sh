@@ -1,7 +1,7 @@
 #!/bin/bash
 #$ -N dials_reduction
 #$ -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*'
-#$ -l mem_free=120G
+#$ -l mem_free=200G
 #$ -pe sge_pe 32
 #$ -j y
 #$ -o dials_batch.log

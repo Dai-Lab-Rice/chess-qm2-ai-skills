@@ -56,7 +56,7 @@ qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
 When preparing 4D datasets from automated or agentic sessions (where interactive `qrsh` hangs due to Kerberos password prompts), submit the pre-validation and compilation job via `qsub`:
 
 ```bash
-qsub xtec-prep-batch.sh
+qsub -l mem_free=200G -pe sge_pe 16 xtec-prep-batch.sh
 ```
 
 Monitors stub validity (`transform.nxs > 0 bytes`), extracts scan count times, automatically filters out exposure outliers, and outputs `xtec_data.nxs`.
@@ -71,14 +71,14 @@ For temperature-series scattering datasets compiled into `xtec_data.nxs` (via `g
 Submits a single continuous GPU job that computes the BIC sweep, automatically extracts the optimal $k^* = \operatorname{argmin}_k \text{BIC}(k)$, and performs the final GMM clustering with `--streamed-preprocess` and cluster reordering:
 
 ```bash
-qsub -l cuda_free=1 xtec-gpu-clustering.sh
+qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 xtec-gpu-clustering.sh
 ```
 
 ### B. Standalone Model Selection (BIC Sweep Only)
 If you only wish to compute and inspect the BIC score curve without running final clustering:
 
 ```bash
-qsub -l cuda_free=1 xtec-bic-sweep.sh
+qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 xtec-bic-sweep.sh
 ```
 
 ### Critical GPU Execution Notes:

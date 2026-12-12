@@ -3,6 +3,9 @@
 #$ -N leg_FeTe2_batch
 #$ -cwd
 #$ -j y
+#$ -q all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*
+#$ -l mem_free=200G
+#$ -pe sge_pe 32
 #$ -o /nfs/chess/id4baux/2026-2/gomez-al-4850-a/scripts/FeTe2-5A/qsub_batch.log
 
 echo "=== Legacy CHESS Reduction Batch Job (FeTe2-5A) ==="

@@ -22,7 +22,7 @@ Understanding node specialization is critical to avoid degrading interactive per
 └──────────────────┬───────────────────┘
                    │
          ┌─────────┴─────────┐
-         ▼ (qrsh / qsub)     ▼ (qsub -l cuda_free=1)
+         ▼ (qrsh / qsub)     ▼ (qsub)
 ┌─────────────────────────┐  ┌────────────────────────────────────────┐
 │ CPU Compute Nodes       │  │ Dedicated CUDA GPU Node                │
 │ interactive.q / all.q   │  │ lnx4428.classe.cornell.edu             │
@@ -73,12 +73,12 @@ Understanding node specialization is critical to avoid degrading interactive per
 
 ---
 
-## 3. GPU Batch Execution Mechanics (`qsub -l cuda_free=1`)
+## 3. GPU Batch Execution Mechanics (`qsub`)
 
 All CUDA GPU workloads must be submitted to the Grid Engine queue with the GPU resource request:
 
 ```bash
-qsub -l cuda_free=1 xtec_job.sh
+qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 xtec_job.sh
 ```
 
 ### Standard GPU Job Script Template (`xtec_job.sh`)
@@ -89,7 +89,9 @@ qsub -l cuda_free=1 xtec_job.sh
 #$ -N xtec_gpu
 #$ -cwd
 #$ -j y
-#$ -l cuda_free=1
+#$ -q all.q
+#$ -l mem_free=200G,cuda_free=1
+#$ -pe sge_pe 16
 #$ -o qsub_xtec.log
 
 echo "=== Running XTEC-GPU on $(hostname) ==="

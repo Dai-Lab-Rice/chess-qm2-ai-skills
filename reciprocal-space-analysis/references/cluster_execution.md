@@ -38,10 +38,10 @@ In the CLASSE cluster environment, strictly differentiate between node classes:
    > [!IMPORTANT]
    > Prior to executing `qsub <job_script>.sh` for any task, the assistant MUST present the complete script text to the user, highlighting queue targets, memory requests, slot allocations, environment path, and CLI invocation. The user must provide confirmation before the job is submitted.
 
-### CUDA GPU Batch Execution (Grid Engine via `qsub -l cuda_free=1`)
+### CUDA GPU Batch Execution (Grid Engine via `qsub`)
 For GPU-accelerated XTEC clustering, submit an SGE batch job requesting the GPU resource:
 ```bash
-qsub -l cuda_free=1 xtec_job.sh
+qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 xtec_job.sh
 ```
 Inside the SGE script (`xtec_job.sh`):
 ```bash

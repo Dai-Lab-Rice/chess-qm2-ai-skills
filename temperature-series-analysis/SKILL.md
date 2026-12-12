@@ -10,6 +10,8 @@ description: >-
 
 # CHESS Temperature-Dependent Data Analysis Skill (`temperature-series-analysis`)
 
+> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
+
 This skill provides operational workflows, API runbooks, and reference scripts for analyzing multi-temperature reciprocal space series at the CHESS ID4B/QM2 beamline using `nxs_analysis_tools.chess.TempDependence`.
 
 ---

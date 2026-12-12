@@ -9,6 +9,8 @@ description: >-
 
 # 1D Reciprocal Space Linecuts Skill (`reciprocal-space-linecuts`)
 
+> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
+
 This skill provides operational procedures, coordinate ordering rules, and copy-paste-ready recipes for extracting 1D intensity linecuts from 3D reciprocal space volumes using `nxs_analysis_tools.Scissors`.
 
 ---

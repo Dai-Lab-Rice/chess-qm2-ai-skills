@@ -10,6 +10,8 @@ description: >-
 
 # 2D Reciprocal Space Plotting & Slicing Skill (`reciprocal-space-plotting`)
 
+> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
+
 This skill provides fast, copy-paste-ready Python recipes and operational standards for generating 2D reciprocal space cross-sections and publication-quality diagnostic figures from 3D NeXus datasets (`.nxs`, `.h5`).
 
 ---

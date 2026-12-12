@@ -11,6 +11,8 @@ description: >-
 
 # CHESS Reciprocal Space Reduction & Streaming Pipeline Skill (`chess-legacy-reduction`)
 
+> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
+
 This skill defines the operational standards, path conventions, cluster etiquette, and execution procedures for automating the legacy "CHESS" data reduction workflow for the QM2 beamline.
 
 ---

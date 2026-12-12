@@ -6,13 +6,15 @@ description: >-
   Automatically compiles 4D NeXus input files from 3D reciprocal-space series (NXRefine
   and legacy CHESS) using TempDependence.to_xtec in interactive cluster sessions. Enforces
   CLASSE/CHESS remote cluster node etiquette, distinguishing between interactive CPU nodes
-  (interactive.q) and dedicated CUDA GPU batch queues via Grid Engine (qsub -l cuda_free=1),
+  (interactive.q) and dedicated CUDA GPU batch queues via Grid Engine (qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16),
   discrete reciprocal-space Q-map visualization, and automated Markdown reporting.
   Use this skill when the user asks to run temperature-series clustering, XTEC, GMM model
   selection, or compile 4D NeXus files for clustering on lnx4428.
 ---
 
 # XTEC-GPU Analysis & Cluster Execution Skill
+
+> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
 
 This skill provides operational procedures, node separation rules, environment configurations, automated 4D dataset compilation via `nxs_analysis_tools.chess.TempDependence.to_xtec()`, and visualization standards for running GPU-accelerated X-ray Temperature Clustering (`XTEC-GPU`) on CHESS/CLASSE computing infrastructure.
 
@@ -26,7 +28,7 @@ This skill represents the high-dimensional machine learning phase of the QM2 bea
 flowchart LR
     A["Raw Pilatus CBFs"] -->|chess-legacy-reduction| B["3D Reciprocal Volumes (*hkli.nxs)"]
     B -->|reciprocal-space-analysis| C["Diagnostic Slicing & Linecuts"]
-    C -->|xtec-gpu-analysis| D["4D Phase Clustering (XTEC-GPU via qsub -l cuda_free=1)"]
+    C -->|xtec-gpu-analysis| D["4D Phase Clustering (XTEC-GPU via qsub)"]
 ```
 
 - **Upstream Skills**:
@@ -62,7 +64,7 @@ Always strictly distinguish between the machine classes on CLASSE:
 | **Login Node** | `lnx201` | Shell management, file editing, git, job dispatch. **No GPU.** | **NEVER run compute**, heavy data loading, or model training here. |
 | **Interactive CPU Node** | `interactive.q` | Downstream analysis, `nxs_analysis_tools`, 4D XTEC dataset compilation (`to_xtec`), 3D rotations, PDF compilation. | Allocate an interactive shell session: `qrsh -q interactive.q -l mem_free=350G` from `lnx201`. Python: `/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python`. |
 | **Batch CPU Nodes** | `all.q@lnx307*`<br>`all.q@lnx311*`<br>`all.q@lnx312*`<br>`all.q@lnx313*` | Non-interactive data preparation & reduction (200 GB RAM, AVX2 pool). | Non-interactive batch execution via `qsub` (e.g. [`example_job_scripts/xtec-prep-batch.sh`](../example_job_scripts/xtec-prep-batch.sh)). Avoids Kerberos password hangs when running unattended over SSH. |
-| **CUDA GPU Node** | `lnx4428` | Heavy ML/clustering, PyTorch, `torchgmm`, GPU preprocessing. **NVIDIA Titan RTX (24 GB VRAM).** | **Submit via Grid Engine: `qsub -l cuda_free=1 <job_script>.sh`.** Python: `/nfs/chess/sw/qm2_XTEC312/bin/python`. |
+| **CUDA GPU Node** | `lnx4428` | Heavy ML/clustering, PyTorch, `torchgmm`, GPU preprocessing. **NVIDIA Titan RTX (24 GB VRAM).** | **Submit via Grid Engine: `qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 <job_script>.sh`.** Python: `/nfs/chess/sw/qm2_XTEC312/bin/python`. |
 
 *Detailed reference:* [Cluster Topology & Execution Guide](./references/cluster_topology.md)
 
@@ -75,7 +77,7 @@ Always strictly distinguish between the machine classes on CLASSE:
   - Python interpreter: `/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python` (`NIGHTLY_PYTHON`)
   - Uses `nxs_analysis_tools.chess.TempDependence.to_xtec()` with lazy loading.
   - Interactive Mode: `qrsh -q interactive.q -l mem_free=350G` from `lnx201`.
-  - Non-Interactive Batch Mode: Submit `qsub example_job_scripts/xtec-prep-batch.sh`.
+  - Non-Interactive Batch Mode: Submit `qsub -l mem_free=200G -pe sge_pe 16 example_job_scripts/xtec-prep-batch.sh`.
 
 - **Phases 1–4 (GPU Clustering on `lnx4428`)**:
   - Python interpreter: `/nfs/chess/sw/qm2_XTEC312/bin/python` (`GPU_PYTHON`)
@@ -83,7 +85,7 @@ Always strictly distinguish between the machine classes on CLASSE:
   - **Do NOT use** `/nfs/chess/sw/qm2_XTEC/bin/python` (Python 3.9, which crashes on PEP 604 type unions `X | Y`).
   - Batch Submission via Grid Engine:
     ```bash
-    qsub -l cuda_free=1 <job_script>.sh
+    qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 <job_script>.sh
     ```
     (See [`example_job_scripts/xtec-gpu-clustering.sh`](../example_job_scripts/xtec-gpu-clustering.sh)).
 
@@ -110,8 +112,8 @@ When a user commands **"Run XTEC on {sample}"**, execute the following lifecycle
                  ▼
   [Phase 0: Input Verification & Generation (CPU: qrsh or qsub)]
   ├── 1. Check if <sample_dir>/xtec_data.nxs exists.
-  │      └── Found: Proceed directly to GPU clustering (qsub -l cuda_free=1).
-  └── 2. Missing: Launch data preparation (Interactive: qrsh / Batch: qsub xtec-prep-batch.sh):
+  │      └── Found: Proceed directly to GPU clustering (qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16).
+  └── 2. Missing: Launch data preparation (Interactive: qrsh / Batch: qsub -l mem_free=200G -pe sge_pe 16 xtec-prep-batch.sh):
          ├── Check sample leaf: nxrefine/{sample_name}/{sample_id} vs processed_old_way/...
          ├── Pre-validate stubs: verify transform.nxs > 0 bytes (skip empty stubs)
          ├── Extract scan exposure times: NeXus logs/T or raw SPEC #T
@@ -120,7 +122,7 @@ When a user commands **"Run XTEC on {sample}"**, execute the following lifecycle
          └── Compile 4D volume via TempDependence.to_xtec()
                  │
                  ▼
-  [Autonomous GPU Clustering Pipeline (lnx4428 via qsub -l cuda_free=1)]
+  [Autonomous GPU Clustering Pipeline (lnx4428 via qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16)]
   │
   ├── [Phase 1: Preprocessing (GPU with --streamed-preprocess)]
   │   ├── Mask_Zeros (filter dead pixels & gaps)
@@ -141,7 +143,7 @@ When a user commands **"Run XTEC on {sample}"**, execute the following lifecycle
   └── Comprehensive Markdown Report (report.md with relative image links)
 ```
 
-### Automated Model Selection & GPU Batch Execution (`qsub -l cuda_free=1`)
+### Automated Model Selection & GPU Batch Execution (`qsub`)
 
 1. **Autonomous $k^*$ Selection**:
    The user does **not** need to manually inspect the intermediate BIC plot or pause the workflow. The GPU batch job autonomously evaluates the BIC curve, extracts $k^* = \operatorname{argmin}_k \text{BIC}(k)$, and trains the final GMM model within a **single continuous GPU reservation** (see [`example_job_scripts/xtec-gpu-clustering.sh`](../example_job_scripts/xtec-gpu-clustering.sh)).

@@ -16,9 +16,20 @@ A modular collection of domain-specific scientific computing and synchrotron ski
 | **`reciprocal-space-animation`** | [`reciprocal-space-animation/`](./reciprocal-space-animation/) | **Volume & Thermal Animations**: Generates high-quality dynamic animations (GIF, MP4) for scrolling axis scans ($L$-scans, $H$-scans) and temperature-series evolution across phase transitions, with memory leak prevention. Includes CLI scripts in `scripts/`. |
 | **`reciprocal-space-linecuts`** | [`reciprocal-space-linecuts/`](./reciprocal-space-linecuts/) | **1D Reciprocal Linecuts with Scissors**: Extracts 1D intensity profiles along arbitrary reciprocal axes, performs transverse window integration, background subtraction, and linecut visualization. Includes CLI scripts in `scripts/`. |
 | **`temperature-series-analysis`** | [`temperature-series-analysis/`](./temperature-series-analysis/) | **CHESS Temperature-Dependent Analysis**: Leverages `nxs_analysis_tools.chess.TempDependence` and `TempDict` for automated temperature discovery, batch operations across full $T$-series (batch Scissors), waterfall linecut plots, $(Q, T)$ heatmaps, multi-$T$ peak fitting, and order parameter curves. Includes CLI scripts in `scripts/`. |
-| **`xtec-gpu-analysis`** | [`xtec-gpu-analysis/`](./xtec-gpu-analysis/) | **GPU Temperature Clustering (XTEC-GPU)**: High-throughput clustering of temperature-series scattering datasets using PyTorch and `torchgmm`. Features automated 4D NeXus compilation from 3D volumes (NXRefine and legacy CHESS) via `TempDependence.to_xtec()`, enforces cluster node etiquette (interactive CPU nodes via `qrsh` vs Grid Engine GPU queue `qsub -l cuda_free=1`), autonomous model selection ($k^* = \operatorname{argmin}_k \text{BIC}$), mandatory streamed preprocessing (`--streamed-preprocess`) for large volumes (>24 GB), discrete Q-map visualization, and automated Markdown reporting. Includes turnkey input generation CLI in `scripts/`. |
+| **`xtec-gpu-analysis`** | [`xtec-gpu-analysis/`](./xtec-gpu-analysis/) | **GPU Temperature Clustering (XTEC-GPU)**: High-throughput clustering of temperature-series scattering datasets using PyTorch and `torchgmm`. Features automated 4D NeXus compilation from 3D volumes (NXRefine and legacy CHESS) via `TempDependence.to_xtec()`, enforces cluster node etiquette (interactive CPU nodes via `qrsh` vs Grid Engine GPU queue `qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16`), autonomous model selection ($k^* = \operatorname{argmin}_k \text{BIC}$), mandatory streamed preprocessing (`--streamed-preprocess`) for large volumes (>24 GB), discrete Q-map visualization, and automated Markdown reporting. Includes turnkey input generation CLI in `scripts/`. |
 
 ---
+
+## Grid Engine submission requirements
+
+For every CHESS skill that submits a CLASSE batch job, use `all.q`, request at least 200 GB free host memory with `-l mem_free=200G`, and request at least 16 slots on one host with `-pe sge_pe 16`. Specify these options in the script or on the command line. Keep narrower `all.q@host` restrictions where the workload needs a specific host or instruction set, and request more resources when the job needs them. For CUDA jobs, also request `cuda_free=1`.
+
+```bash
+qsub -q all.q -l mem_free=200G -pe sge_pe 16 job.sh
+qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 gpu-job.sh
+```
+
+On CLASSE, `mem_free` is a non-consumable host eligibility check. It does not reserve memory or multiply the request by the slot count. The `sge_pe` allocation rule puts all requested slots on one host. Keep the application's worker count within the allocation. Check the eligible queue instances with `qstat -f` and host capacity with `qhost`. If no eligible host is available, leave the job queued or report the constraint.
 
 ## Installation & Setup
 
@@ -172,7 +183,7 @@ All skills in this suite strictly adhere to CLASSE compute cluster etiquette, Gr
 | **Login Gateway** | `lnx201.classe.cornell.edu` | Shell sessions, file editing, git, job submission. **No compute.** | Interactive login via `ssh <user>@lnx201.classe.cornell.edu`. Never run compute, heavy array manipulation, or slicing here. |
 | **Batch Reduction Nodes** | `all.q@lnx307*`<br>`all.q@lnx311*`<br>`all.q@lnx312*`<br>`all.q@lnx313*` | Heavy raw reduction, Pilatus CBF frame stacking (10–35+ GB/rotation), ORM basinhopping, 3D volume reconstruction. Verified AVX2 CPU instruction set for `libhkl.so`. | **Mandatory Grid Engine batch submission (`qsub`)** using bash wrapper scripts (see [`example_job_scripts/`](./example_job_scripts/)). |
 | **Interactive Analysis Nodes** | `interactive.q` (Grid Engine) | Downstream analysis (`nxs_analysis_tools`), 2D reciprocal slicing (`plot_slice`), 1D linecuts (`Scissors`), 4D XTEC input compilation (`to_xtec`), LaTeX compilation. | **Mandatory 3-step `qrsh` interactive session from `lnx201`** (see below). Direct SSH into compute nodes (such as `lnx308`) is strictly prohibited. |
-| **CUDA GPU Compute Node** | `lnx4428.classe.cornell.edu` | GPU-accelerated machine learning, XTEC-GPU clustering, PyTorch, `torchgmm`. **NVIDIA Titan RTX (24 GB VRAM).** | **Mandatory Grid Engine GPU batch submission (`qsub`)** requesting the GPU resource: `qsub -l cuda_free=1 <job_script>.sh` (see [`example_job_scripts/`](./example_job_scripts/)). |
+| **CUDA GPU Compute Node** | `lnx4428.classe.cornell.edu` | GPU-accelerated machine learning, XTEC-GPU clustering, PyTorch, `torchgmm`. **NVIDIA Titan RTX (24 GB VRAM).** | **Mandatory Grid Engine GPU batch submission (`qsub`)** requesting the GPU resource: `qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 <job_script>.sh` (see [`example_job_scripts/`](./example_job_scripts/)). |
 
 ---
 
