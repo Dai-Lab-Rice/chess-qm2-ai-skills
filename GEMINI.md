@@ -57,12 +57,12 @@ The login node is strictly restricted to:
 - Reading/editing configuration files, job scripts, and logs (`cat`, `head`, `tail`, `grep`, `nano`)
 - Git operations (`git status`, `git pull`, `git commit`, `git push`)
 - Cluster monitoring (`qstat`, `qhost`, streaming logs via `tail -f`)
-- Submitting batch jobs to Sun Grid Engine (`qsub`)
+- Submitting batch jobs to Sun Grid Engine (`qsub`, including array throttling `-tc <N>` and job dependencies `-hold_jid <job_id>`)
 
-### 3.3 Mandatory Execution Protocol
+### 3.3 Mandatory Execution Protocol & Designated Python Interpreters
 1. **Batch Compute via Sun Grid Engine (`qsub`)**:
-   All data processing pipelines must be packaged as bash wrapper scripts and submitted to SGE:
-   - **AVX2 Compute Nodes**: `qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=120G -pe sge_pe 24/32 script.sh`
+   All data processing pipelines must be packaged as bash wrapper scripts and submitted to SGE using the standard CHESS queues and resources:
+   - **AVX2 Compute Nodes**: `qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=120G -pe sge_pe 24/32 script.sh` (or `-pe sge_pe 16` with `-tc 3` for array indexing jobs)
    - **Dedicated GPU Compute**: `qsub -l cuda_free=1 script.sh` (targeting `lnx4428`)
 2. **Interactive Worker Sessions (`qrsh` / `qlogin`)**:
    If step-by-step interactive debugging or immediate visual inspection is strictly required, request an interactive compute worker slot:
@@ -70,6 +70,11 @@ The login node is strictly restricted to:
    qrsh -q interactive.q -l mem_free=64G -pe sge_pe 8
    ```
    Execute the interactive workflow **only after the interactive shell session opens on the allocated worker node** (`lnx307`, `lnx308`, etc.). Never execute directly in the initial `lnx201` shell.
+3. **Designated Remote Python Interpreters** (immutable environments; never `pip install`):
+   - **Scientific / HDF5 / NeXus / pyFAI**: `/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python` (do not use bare system `python3` on `lnx201`, which lacks `h5py` and analysis packages).
+   - **DIALS (`dxtbx`, `scitbx`)**: Source `/nfs/chess/sw/dials_sgomezalvarado/dials_env.sh` and run `dials.python`.
+4. **Remote Data Discovery & Transfers (`Globus`)**:
+   For checking transfer state or inspecting available CLASSE and destination directories without touching SSH or moving large volumes, consult [`chess-globus-transfer/SKILL.md`](chess-globus-transfer/SKILL.md).
 
 ---
 

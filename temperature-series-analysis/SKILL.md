@@ -54,6 +54,10 @@ print("Discovered temperatures:", td.temperatures)
 td.load_datasets(file_ending="3rot_hkli_lite.nxs", print_tree=False)
 ```
 
+> [!NOTE]
+> **Extracting Lattice Parameters vs. Temperature Without Loading Volumes**:
+> For NXRefine datasets (`*_<T>.nxs`), the refined unit cell is stored as scalar fields under `/entry/sample/unitcell_{a,b,c,alpha,beta,gamma}` (and `/f1/instrument/detector/orientation_matrix`). Reading those fields directly with `h5py` lets you extract and plot $a(T)$ and $c(T)$ in seconds without loading 3D reciprocal volumes. Also verify scan exposure times and beamtime/SPEC logs before assuming all temperature directories represent the same measurement protocol.
+
 ---
 
 ### Step 2: Batch Linecut Extraction (`td.cut_data()`)
