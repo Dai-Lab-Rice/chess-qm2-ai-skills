@@ -1,6 +1,6 @@
 ---
 name: chess-dials-reduction
-description: Single-crystal diffraction data reduction and integration pipeline using DIALS at CHESS ID4B/QM2. Converts raw Pilatus 6M CBF frame sweeps into crystallographic reflection datasets (.ins, .hkl) ready for structural refinement in Jana2020 or Olex2/SHELXL.
+description: Single-crystal diffraction data reduction and integration pipeline using DIALS at CHESS ID4B/QM2. Includes visual checks of indexed and unassigned spots. Converts raw Pilatus 6M CBF frame sweeps into crystallographic reflection datasets (.ins, .hkl) ready for structural refinement in Jana2020 or Olex2/SHELXL.
 ---
 
 # CHESS DIALS Data Reduction & Crystallographic Refinement Pipeline (`chess-dials-reduction`)
@@ -224,6 +224,14 @@ When you only need indexed unit cells across many temperatures or samples (for e
   Each task stops cleanly after `dials.index`, `dials.show indexed.expt indexed.refl > indexed_summary.txt`, and `touch indexing_complete`.
 
 ---
+
+### 4.1b Visual Review of Indexed and Unassigned Spots
+
+For a six-panel principal-axis view of measured spots after indexing, follow
+[Six-panel views of DIALS indexing spots](references/plot-indexing-axes.md).
+Use the matched `indexed.expt` and `indexed.refl` from one imageset. The local
+plotter works with either a single lattice or a joint-indexed sweep and can
+use a chosen lattice or cell basis for the display axes.
 
 ### 4.2 Human-in-the-Loop Checkpoint: Bravais Selection Gate
 Inspect `dials_stage1.log` from `lnx201` and present the evaluated Bravais table to the user:
