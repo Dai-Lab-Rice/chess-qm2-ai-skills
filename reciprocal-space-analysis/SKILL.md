@@ -66,11 +66,11 @@ If unattended authentication fails:
         ```
      3. Execute analysis using `/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python`. Do not SSH directly into nodes like `lnx308`.
    - **Automated / Agentic Sessions (Mandatory `qsub` Batch Submission)**:
-     In unattended automated sessions over SSH, `qrsh` prompts for Kerberos passwords (`Password for <user>@CLASSE.CORNELL.EDU:`), causing unattended scripts to hang. Automated agents must submit short-lived SGE batch wrappers via `qsub` (200 GB RAM, AVX2 pool) and stream stdout/stderr via `tail -f <log>`.
+     In unattended automated sessions over SSH, `qrsh` prompts for Kerberos passwords (`Password for <user>@CLASSE.CORNELL.EDU:`), causing unattended scripts to hang. Automated agents must submit short-lived SGE batch wrappers via `qsub` (`all.q`, `mem_free=200G`, `sge_pe 16` minimum) and stream stdout/stderr via `tail -f <log>`.
 2. **Data Reduction vs. Data Analysis Execution Policy**:
    - **Raw Data Reduction Pipeline** (stacking raw CBF frames, ORM basinhopping solving, 3D reciprocal conversion): Heavy, long-running ($>30$ minutes), memory-intensive ($>100\text{ GB}$). Must be submitted via Grid Engine:
      ```bash
-     qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=200G -pe sge_pe 32 <job>.sh
+     qsub -q all.q -l mem_free=200G -pe sge_pe 32 <job>.sh
      ```
    - **Downstream Data Analysis** (`nxs_analysis_tools`): Fast, operates on already-converted volumes with lazy loading ($O(1)$ RAM). Executed inside interactive `qrsh` sessions or short batch jobs.
 3. **Mandatory "Show-Before-Submit" Verification Gate**:

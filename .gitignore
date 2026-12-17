@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+*.dylib
 
 # Data files (HDF5, NeXus, CBF, EDF, NumPy)
 *.nxs

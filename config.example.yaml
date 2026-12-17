@@ -62,7 +62,7 @@ scheduler:
   user: "${USER}"
   max_cpu_jobs: 3  # Strict limit: max 3 outstanding CPU jobs in all.q
   poll_interval_seconds: 30
-  cpu_queue: "all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*"
+  cpu_queue: "all.q"
   default_cpu_mem: "200G"
   default_cpu_slots: 32
 

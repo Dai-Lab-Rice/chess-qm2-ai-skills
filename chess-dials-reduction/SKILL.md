@@ -40,11 +40,11 @@ If unattended authentication fails:
 > 
 > - **Permitted on `lnx201`**: Filesystem navigation, reading/editing scripts, checking logs (`tail -f`), monitoring queues (`qstat`), and submitting jobs (`qsub`).
 > - **Mandatory Compute Pattern**:
->   - **Batch Execution (`qsub`)**: BOTH Stage 1 (pilot import, spotfinding, indexing, Bravais settings) and Stage 2 (reindexing, refinement, integration, scaling, export) **MUST be submitted as SGE batch jobs** to compute nodes (`all.q@lnx307*`, `lnx311*`, `lnx312*`, `lnx313*`).
+>   - **Batch Execution (`qsub`)**: BOTH Stage 1 (pilot import, spotfinding, indexing, Bravais settings) and Stage 2 (reindexing, refinement, integration, scaling, export) **MUST be submitted as SGE batch jobs** to `all.q` (`-l mem_free=200G -pe sge_pe 16` minimum).
 >   - **Interactive Compute (`qrsh`)**: If interactive debugging or inspection is strictly required, the user or agent must request an interactive allocation via `qrsh -q interactive.q -l mem_free=350G` (add `-pe sge_pe 20` if more cores are needed) and execute commands **only after the shell transitions to the allocated compute worker node**.
 
 ### 1.2 Software & Environment
-On CLASSE cluster compute nodes (`lnx307`, `lnx311`, `lnx312`, `lnx313`), DIALS is activated via:
+On CLASSE cluster compute nodes (`all.q` / `interactive.q`), DIALS is activated via:
 ```bash
 source /nfs/chess/sw/dials_sgomezalvarado/dials_env.sh
 ```
@@ -117,7 +117,7 @@ The DIALS reduction pipeline strictly mirrors the beamline's parallel directory 
 
 ```mermaid
 flowchart TD
-    subgraph Stage1["Stage 1: Batch Pilot Reduction (qsub on lnx307/lnx311/lnx312/lnx313)"]
+    subgraph Stage1["Stage 1: Batch Pilot Reduction (qsub on all.q)"]
         A["Raw CBF Sweeps (*_002, *_003, *_004)"] --> B["dials.import (axes=0,-1,0 + calibrated origin)"]
         B --> C["dials.generate_mask (pixels.mask)"]
         C --> D["dials.find_spots (mp.nproc=24/32, threshold=5000, d_min=0.75)"]
@@ -130,7 +130,7 @@ flowchart TD
         G --> H{"Inspect dials_stage1.log: Confirm Setting & cb_op"}
     end
 
-    subgraph Stage2["Stage 2: Distributed Batch Integration (qsub on lnx311/lnx312/lnx313)"]
+    subgraph Stage2["Stage 2: Distributed Batch Integration (qsub on all.q)"]
         H -->|Approved| I["dials.reindex (change_of_basis_op, e.g. b,c,a)"]
         I --> J["dials.refine (scan_varying=False, fix=cell)"]
         J --> K["dials.integrate (24/32 parallel CPU cores)"]
@@ -150,7 +150,7 @@ flowchart TD
 Submit Stage 1 as an SGE batch job from `lnx201` targeting compute nodes:
 
 ```bash
-qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
+qsub -q all.q \
      -l mem_free=200G -pe sge_pe 24 \
      example_job_scripts/dials-stage1-template.sh \
      "/nfs/chess/id4baux/{cycle}/{experiment}/dials/{sample}/{sample_id}/{temp}" \
@@ -215,7 +215,7 @@ When you only need indexed unit cells across many temperatures or samples (for e
   - > [!WARNING]
     > **Explicit Temperature-Neighborhood Caveat (`--near-offsets`)**: Searching nearby temperatures (such as `T`, `T-1`, `T+1`) assumes the crystal structure is continuous across that offset. Because a structural phase transition can occur even $1\text{ K}$ away, always inspect `input_provenance.json`, treat near-temperature seeded cells cautiously, and fall back to unconstrained `dials.index` whenever seeded indexing fails (handled automatically in the array template).
 - **Queueing, Concurrency & Chaining**:
-  Use the standard AVX2 compute queue (`all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*`), export `OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1` (since DIALS parallelizes via `mp.nproc="$NSLOTS"`), throttle concurrent array tasks with `-tc 3`, and chain behind earlier jobs with `-hold_jid <job_id>`:
+  Use `all.q` (`-l mem_free=200G -pe sge_pe 16`), export `OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1` (since DIALS parallelizes via `mp.nproc="$NSLOTS"`), throttle concurrent array tasks with `-tc 3`, and chain behind earlier jobs with `-hold_jid <job_id>`:
   ```bash
   qsub -t 1-17 -tc 3 -hold_jid 991 -wd "$RUN_DIR" -o "$RUN_DIR" \
       example_job_scripts/dials-index-array-template.sh \
@@ -243,7 +243,7 @@ Sol  Fit      RMSD   CC           Lattice  Unit Cell                            
 Submit the Stage 2 batch job to Sun Grid Engine (`qsub`):
 
 ```bash
-qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
+qsub -q all.q \
      -l mem_free=200G -pe sge_pe 24 \
      example_job_scripts/dials-stage2-template.sh \
      "/nfs/chess/id4baux/{cycle}/{experiment}/dials/{sample}/{sample_id}/{temp}" \

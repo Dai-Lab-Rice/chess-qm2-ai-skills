@@ -11,7 +11,7 @@ description: >-
 
 # CHESS Reciprocal Space Reduction & Streaming Pipeline Skill (`chess-legacy-reduction`)
 
-> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; AVX2 pool for `libhkl.so`).
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; zero compute on `lnx201`).
 
 This skill defines the operational standards, path conventions, cluster etiquette, and execution procedures for automating the legacy "CHESS" data reduction workflow for the QM2 beamline.
 
@@ -38,7 +38,7 @@ If unattended authentication fails:
 1. **Execution Architecture: Batch Reduction (`qsub`) vs. Interactive Sessions (`qrsh`)**:
    - **Data Reduction Pipeline (Mandatory `qsub` via Bash Wrappers)**: All heavy reduction tasks (Pilatus raw CBF stacking into `stack*.nxs`, headless ORM solving with basinhopping, and 1rot/3rot reciprocal space conversions) **MUST be submitted as Grid Engine `qsub` jobs**:
      ```bash
-     qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=200G -pe sge_pe 32 <path-to-submission-script>.sh
+     qsub -q all.q -l mem_free=200G -pe sge_pe 32 <path-to-submission-script>.sh
      ```
      - **Execution Pattern**: Reduction jobs are driven by submitting an SGE bash wrapper script (see templates in [`example_job_scripts/`](../example_job_scripts/)) to `qsub`. Inside the job script on the allocated worker node, `orchestrate_reduction.py` executes each reduction step using unbuffered Python (`python -u`).
      - **Real-Time Monitoring**: Users monitor live reduction progress from `lnx201` by streaming the output log defined in the job script (`#$ -o <path_to_log>`):
@@ -58,13 +58,9 @@ If unattended authentication fails:
           qrsh -q interactive.q -l mem_free=350G          # Add -pe sge_pe 20 if more cores are needed
           ```
        3. Activate the appropriate Python environment (`/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python`) on the allocated host. Never run compute directly on `lnx201` and do not SSH directly into compute nodes like `lnx308`.
-   - > [!WARNING]
-   - > **AVX2 Vector Instruction Requirement & Node Compatibility (Exit Code -4 / SIGILL)**:
-   - > The shared C library `libhkl.so` in `chess_legacy_codebase/` was compiled with **AVX2 vector instructions**.
-   - > If a job is dispatched to older compute nodes in `all.q` that lack AVX2 (e.g. `lnx327` with Ivy Bridge Xeon E5-2660 v2), the CPU raises an invalid opcode trap (`traps: python invalid opcode in libhkl.so`), instantly killing the process with **exit code `-4` (`SIGILL`)**.
-   - > Always restrict `all.q` to verified AVX2-capable nodes using host wildcards:
-   - > `-q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*'`
-   - > Known verified AVX2 hosts: `lnx307` (Broadwell), `lnx311`, `lnx312`, `lnx313` (Skylake Gold 6130).
+   - > [!NOTE]
+   - > **Portable `libhkl` Compilation (`hkl.py` Auto-Build)**:
+   - > `hkl.py` automatically compiles a portable `x86-64` shared library (`libhkl_portable_<arch>.so`, using `gcc -O3 -fPIC -shared -fopenmp -march=x86-64`) from `hkl.c` on first run, avoiding `SIGILL` crashes on older non-AVX2 `all.q` nodes without requiring host pinning. If `gcc` is unavailable, it falls back to a pre-compiled `libhkl.so`.
 
 2. **Mandatory "Show-Before-Submit" Verification Gate**:
    - > [!IMPORTANT]

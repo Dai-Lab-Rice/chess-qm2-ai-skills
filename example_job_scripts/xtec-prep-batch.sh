@@ -3,7 +3,7 @@
 #$ -N xtec_prep
 #$ -cwd
 #$ -j y
-#$ -q all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*
+#$ -q all.q
 #$ -l mem_free=200G
 #$ -pe sge_pe 16
 #$ -o qsub_xtec_prep.log
@@ -15,7 +15,7 @@
 # automated AI assistant sessions (where interactive qrsh sessions would stall
 # on Kerberos authentication prompts).
 #
-# Submits to AVX2 compute nodes, loads candidate 3D volumes (NXRefine or Legacy),
+# Submits to all.q compute nodes, loads candidate 3D volumes (NXRefine or Legacy),
 # performs stub pre-validation and modal exposure filtering, and compiles 4D NXdata.
 # ==============================================================================
 

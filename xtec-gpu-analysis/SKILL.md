@@ -63,7 +63,7 @@ Always strictly distinguish between the machine classes on CLASSE:
 | :--- | :--- | :--- | :--- |
 | **Login Node** | `lnx201` | Shell management, file editing, git, job dispatch. **No GPU.** | **NEVER run compute**, heavy data loading, or model training here. |
 | **Interactive CPU Node** | `interactive.q` | Downstream analysis, `nxs_analysis_tools`, 4D XTEC dataset compilation (`to_xtec`), 3D rotations, PDF compilation. | Allocate an interactive shell session: `qrsh -q interactive.q -l mem_free=350G` from `lnx201`. Python: `/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python`. |
-| **Batch CPU Nodes** | `all.q@lnx307*`<br>`all.q@lnx311*`<br>`all.q@lnx312*`<br>`all.q@lnx313*` | Non-interactive data preparation & reduction (200 GB RAM, AVX2 pool). | Non-interactive batch execution via `qsub` (e.g. [`example_job_scripts/xtec-prep-batch.sh`](../example_job_scripts/xtec-prep-batch.sh)). Avoids Kerberos password hangs when running unattended over SSH. |
+| **Batch CPU Nodes** | `all.q` | Non-interactive data preparation & reduction (`mem_free=200G`, `sge_pe 16` minimum). | Non-interactive batch execution via `qsub` (e.g. [`example_job_scripts/xtec-prep-batch.sh`](../example_job_scripts/xtec-prep-batch.sh)). Avoids Kerberos password hangs when running unattended over SSH. |
 | **CUDA GPU Node** | `lnx4428` | Heavy ML/clustering, PyTorch, `torchgmm`, GPU preprocessing. **NVIDIA Titan RTX (24 GB VRAM).** | **Submit via Grid Engine: `qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 <job_script>.sh`.** Python: `/nfs/chess/sw/qm2_XTEC312/bin/python`. |
 
 *Detailed reference:* [Cluster Topology & Execution Guide](./references/cluster_topology.md)
