@@ -18,7 +18,8 @@ def main() -> None:
         assert len(experiment.detector) == 1
         panel = experiment.detector[0]
         panel.set_frame(calibration["fast"], calibration["slow"], calibration["origin"])
-        experiment.beam.set_wavelength(calibration["wavelength"])
+        if calibration.get("wavelength") is not None:
+            experiment.beam.set_wavelength(calibration["wavelength"])
     experiments.as_file("calibrated.expt")
 
     with open("base.mask", "rb") as stream:

@@ -16,40 +16,88 @@ import h5py
 import numpy as np
 
 
+def _find_motor_indices(header_tokens: list[str]) -> tuple[int, int] | None:
+    """Return 0-based (theta_idx, chi_idx) within #P0 values from a #O0 header line."""
+    lower = [tok.lower() for tok in header_tokens]
+    th_idx = next((i for i, name in enumerate(lower) if name in ("th", "theta")), None)
+    chi_idx = next((i for i, name in enumerate(lower) if name == "chi"), None)
+    if th_idx is not None and chi_idx is not None:
+        return th_idx, chi_idx
+    return None
+
+
 def extract_spindle_axis(spec_path: Path, scan_number: int) -> tuple[list[float], dict]:
     matched = False
     scan_meta: dict = {}
     theta = chi = None
+    motor_indices: tuple[int, int] = (1, 2)  # Default CHESS ID4B #O0 order: tth th chi phi ...
     with spec_path.open(errors="replace") as stream:
         for line in stream:
             fields = line.split()
-            if line.startswith("#S "):
+            if line.startswith("#O0 "):
+                parsed = _find_motor_indices(fields[1:])
+                if parsed is not None:
+                    motor_indices = parsed
+            elif line.startswith("#S "):
                 if matched:
                     break
                 if int(fields[1]) == scan_number:
                     matched = True
                     scan_meta = {"command": " ".join(fields[2:]), "fields": fields[2:]}
             elif matched and line.startswith("#P0 "):
-                _, theta, chi = map(float, fields[1:4])
+                values = fields[1:]
+                th_idx, chi_idx = motor_indices
+                if max(th_idx, chi_idx) < len(values):
+                    theta = float(values[th_idx])
+                    chi = float(values[chi_idx])
                 break
     if not matched or theta is None or chi is None:
         raise ValueError(f"SPEC scan #{scan_number} or #P0 motor positions missing in {spec_path}")
 
+    # Empirically verified against multi-sweep K2Co2TeO6 DIALS scaled.expt:
+    # nominal (th=0, chi=90) -> [0, -1, 0];
+    # (th=+3, chi=88) -> [+0.0349, -0.9980, -0.0523];
+    # (th=-3, chi=97) -> [-0.1219, -0.9912, +0.0519].
     theta_rad, tilt_rad = math.radians(theta), math.radians(chi - 90.0)
     axis = [
-        -math.sin(theta_rad) * math.cos(tilt_rad),
+        -math.sin(tilt_rad),
         -math.cos(theta_rad) * math.cos(tilt_rad),
-        math.sin(tilt_rad),
+        -math.sin(theta_rad) * math.cos(tilt_rad),
     ]
     return axis, scan_meta
 
 
-def find_seed_cell(
-    nxrefine_dir: Path, temperature: int, near_offsets: list[int]
-) -> dict | None:
+def _format_temp_candidates(temperature_str: str, near_offsets: list[int]) -> list[tuple[str, int]]:
+    """Build (dir_name, offset_K) candidates supporting integer, float, and 'p'-notation temps."""
+    candidates: list[tuple[str, int]] = []
+    seen: set[str] = set()
+    normalized = temperature_str.replace("p", ".")
+    try:
+        t_num = float(normalized)
+        is_int = t_num.is_integer() and "." not in normalized
+    except ValueError:
+        t_num = None
+        is_int = False
+
     for offset in near_offsets:
-        near = temperature + offset
-        if not (nxrefine_dir / str(near) / "transform.nxs").is_file():
+        if offset == 0:
+            label = temperature_str
+        elif t_num is not None:
+            near_val = t_num + offset
+            label = str(int(round(near_val))) if is_int else f"{near_val:g}"
+        else:
+            continue
+        if label not in seen:
+            seen.add(label)
+            candidates.append((label, offset))
+    return candidates
+
+
+def find_seed_cell(
+    nxrefine_dir: Path, temperature_str: str, near_offsets: list[int]
+) -> dict | None:
+    for near, offset in _format_temp_candidates(temperature_str, near_offsets):
+        if not (nxrefine_dir / near / "transform.nxs").is_file():
             continue
         for wrapper in sorted(nxrefine_dir.glob(f"*_{near}.nxs")):
             try:
@@ -85,7 +133,7 @@ def main() -> None:
     parser.add_argument("raw", help="Raw experiment base (e.g. /nfs/chess/id4b/{cycle}/{exp})")
     parser.add_argument("material")
     parser.add_argument("sample")
-    parser.add_argument("temperature", type=int)
+    parser.add_argument("temperature", type=str, help="Temperature label (e.g. 300, 15.5, or 15p5)")
     parser.add_argument("scan", help="Scan folder name (e.g. h-FeS_015)")
     parser.add_argument(
         "--near-offsets",

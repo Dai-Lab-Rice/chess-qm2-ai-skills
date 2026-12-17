@@ -1,6 +1,6 @@
 # CHESS ID4B/QM2 Experiment-Time Workflow Operations Guide
 
-This operational manual outlines the day-to-day usage of the headless workflow controller (`qm2`) and the companion agent for synchrotron experiments at CHESS ID4B/QM2.
+This operational manual outlines the day-to-day usage of the optional local headless workflow controller (`qm2`, kept outside the core skills tree) and the companion agent for synchrotron experiments at CHESS ID4B/QM2.
 
 ---
 
@@ -14,7 +14,7 @@ cp config.example.yaml config.yaml
 
 ### Essential Parameters to Verify Before Beamtime:
 - **`sample_name` & `sample_id`**: E.g. `FeTe2` and `FeTe2-5A`.
-- **`paths.raw_root`**: Path to incoming raw Pilatus CBF directory (e.g. `/nfs/chess/raw/2026-2/id4b/gomez-al-4850-a/FeTe2-5A/`).
+- **`paths.raw_root`**: Path to incoming raw Pilatus CBF directory (e.g. `/nfs/chess/id4b/2026-2/gomez-al-4850-a/raw6M/FeTe2/FeTe2-5A/`).
 - **`paths.processed_root`**: Destination directory for stacks and reciprocal volumes (e.g. `/nfs/chess/id4baux/2026-2/gomez-al-4850-a/processed_old_way/FeTe2/FeTe2-5A/`).
 - **`crystallography.unit_cell`**: Fallback real-space lattice parameters `"a,b,c,alpha,beta,gamma"`.
 - **`crystallography.key_temperatures`**: Designated key temperatures for priority HKLI (e.g. `[15.0, 100.0, 281.0]`).
@@ -26,7 +26,7 @@ Verify unattended non-interactive SSH connectivity to `lnx201` before launching 
 ```bash
 ssh -o BatchMode=yes -o ConnectTimeout=15 <username>@lnx201.classe.cornell.edu 'echo CHESS_SSH_OK'
 ```
-*(If unconfigured, consult the [SSH First-Time Setup & Non-Interactive Access Guide](../references/ssh-first-use.md)).*
+*(If unconfigured, consult the [SSH First-Time Setup & Non-Interactive Access Guide](./ssh-first-use.md)).*
 
 ### Initial Lattice Parameter Priority Hierarchy:
 The workflow controller resolves starting lattice parameters using a strict priority order:

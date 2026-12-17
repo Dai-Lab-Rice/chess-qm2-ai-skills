@@ -1,6 +1,6 @@
-# Global Assistant Rules (`GEMINI.md`)
+# Repository Assistant Rules (`GEMINI.md`)
 
-This file defines global guidelines and constraints that apply across all projects and workspaces.
+This file defines operational rules and constraints for working with the **`chess-qm2-ai-skills`** repository and CLASSE/CHESS compute infrastructure. For detailed cluster topology, Grid Engine queues, and designated Python environments, see the canonical [CLASSE Cluster & Grid Engine Policy](docs/classe-cluster-policy.md).
 
 ---
 
@@ -70,7 +70,7 @@ Apply the repository-wide [CLASSE Cluster & Grid Engine Policy](docs/classe-clus
 2. **Interactive Worker Sessions (`qrsh` / `qlogin`)**:
    If step-by-step interactive debugging or immediate visual inspection is strictly required, request an interactive compute worker slot:
    ```bash
-   qrsh -q interactive.q -l mem_free=64G -pe sge_pe 8
+   qrsh -q interactive.q -l mem_free=350G          # Add -pe sge_pe 20 if more cores are needed
    ```
    Execute the interactive workflow **only after the interactive shell session opens on the allocated worker node** (`lnx307`, `lnx308`, etc.). Never execute directly in the initial `lnx201` shell.
 3. **Designated Remote Python Interpreters** (immutable environments; never `pip install`):

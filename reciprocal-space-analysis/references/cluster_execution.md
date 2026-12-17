@@ -39,13 +39,14 @@ In the CLASSE cluster environment, strictly differentiate between node classes:
    > Prior to executing `qsub <job_script>.sh` for any task, the assistant MUST present the complete script text to the user, highlighting queue targets, memory requests, slot allocations, environment path, and CLI invocation. The user must provide confirmation before the job is submitted.
 
 ### CUDA GPU Batch Execution (Grid Engine via `qsub`)
-For GPU-accelerated XTEC clustering, submit an SGE batch job requesting the GPU resource:
+For GPU-accelerated XTEC clustering, first verify `lnx4428` availability (`qstat -f -q '*@lnx4428*'` and `qhost -h lnx4428 -F mem_free,cuda_free,cuda_total`). When `all.q@lnx4428` is enabled and `cuda_free >= 1`, submit an SGE batch job requesting the GPU resource:
 ```bash
 qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 xtec_job.sh
 ```
 Inside the SGE script (`xtec_job.sh`):
 ```bash
-/nfs/chess/sw/qm2_XTEC312/bin/xtec-gpu xtec-d /path/to/data.nxs -o /path/to/results/ --min-k 2 --max-k 14
+/nfs/chess/sw/qm2_XTEC312/bin/xtec-gpu bic-d /path/to/data.nxs -o /path/to/results/bic_d --streamed-preprocess --min-nc 2 --max-nc 14
+/nfs/chess/sw/qm2_XTEC312/bin/xtec-gpu xtec-d /path/to/data.nxs -o /path/to/results/xtec_d --streamed-preprocess -n <best_k> --rescale mean --reorder-clusters
 ```
 
 ### SSH Remote Access & Non-Interactive Authentication (First-Use Check)
@@ -56,7 +57,7 @@ To enable AI assistant tools and automated workflows to connect to `lnx201` with
   ```
 - If unattended authentication fails, **do not prompt the user to log in in a separate terminal** (as one-shot terminal logins do not authenticate subsequent background/agent processes).
 - Guide the user through setting up a dedicated Ed25519 key pair with agent/keychain or connection multiplexing.
-- For complete platform-specific workflows (including Windows PowerShell with safe Base64 key installation, macOS Keychain, and Linux), consult the [SSH First-Time Setup & Non-Interactive Access Guide](ssh-first-use.md).
+- For complete platform-specific workflows (including Windows PowerShell with safe Base64 key installation, macOS Keychain, and Linux), consult the [SSH First-Time Setup & Non-Interactive Access Guide](../../docs/ssh-first-use.md).
 
 ---
 

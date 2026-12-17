@@ -5,7 +5,7 @@ description: Single-crystal diffraction data reduction and integration pipeline 
 
 # CHESS DIALS Data Reduction & Crystallographic Refinement Pipeline (`chess-dials-reduction`)
 
-> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; zero compute on `lnx201`).
 
 This skill automates the data reduction of single-crystal synchrotron X-ray diffraction datasets collected on the Pilatus 6M detector at the **CHESS ID4B/QM2 beamline** using the **DIALS** (Diffraction Integration for Advanced Light Sources) processing framework.
 
@@ -26,7 +26,7 @@ ssh -o BatchMode=yes -o ConnectTimeout=15 <username>@lnx201.classe.cornell.edu '
 
 If unattended authentication fails:
 1. Explain that a password or Duo login in a separate terminal will **not** automatically authenticate later commands run by the agent or background subprocesses.
-2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](references/ssh-first-use.md) before creating a key or installing its public half.
+2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](../docs/ssh-first-use.md) before creating a key or installing its public half.
 3. Obtain the user's choice of passphrase protection. Prefer an existing, supported SSH agent for a protected key; use a key without a passphrase only when the user explicitly chooses that option. Reuse suitable existing keys and configuration rather than overwriting them.
 4. Keep the private key on the user's computer. Install only the public key on the user's remote account, preserving all existing authorized-key entries. Have the user enter any password or second factor directly in an interactive terminal, rather than in chat or a script. (For Windows users, use the safe Base64-encoded installation script in the guide to avoid PowerShell quoting bugs and CRLF line ending corruption).
 5. Complete setup only after a fresh `BatchMode=yes` connection succeeds and returns `CHESS_SSH_OK`. Key creation, an installation-success message, or a working interactive login alone is insufficient.
@@ -41,7 +41,7 @@ If unattended authentication fails:
 > - **Permitted on `lnx201`**: Filesystem navigation, reading/editing scripts, checking logs (`tail -f`), monitoring queues (`qstat`), and submitting jobs (`qsub`).
 > - **Mandatory Compute Pattern**:
 >   - **Batch Execution (`qsub`)**: BOTH Stage 1 (pilot import, spotfinding, indexing, Bravais settings) and Stage 2 (reindexing, refinement, integration, scaling, export) **MUST be submitted as SGE batch jobs** to compute nodes (`all.q@lnx307*`, `lnx311*`, `lnx312*`, `lnx313*`).
->   - **Interactive Compute (`qrsh`)**: If interactive debugging or inspection is strictly required, the user or agent must request an interactive allocation via `qrsh -q interactive.q -l mem_free=64G -pe sge_pe 8` and execute commands **only after the shell transitions to the allocated compute worker node**.
+>   - **Interactive Compute (`qrsh`)**: If interactive debugging or inspection is strictly required, the user or agent must request an interactive allocation via `qrsh -q interactive.q -l mem_free=350G` (add `-pe sge_pe 20` if more cores are needed) and execute commands **only after the shell transitions to the allocated compute worker node**.
 
 ### 1.2 Software & Environment
 On CLASSE cluster compute nodes (`lnx307`, `lnx311`, `lnx312`, `lnx313`), DIALS is activated via:
@@ -58,9 +58,9 @@ At CHESS ID4B/QM2 with the Pilatus 6M detector in transmission geometry, the dif
   ```text
   geometry.goniometer.axes=0,-1,0
   ```
-- **Multi-Sweep Collections**: When multiple sweeps are collected at distinct tilt angles ($\Delta\chi, \Delta\theta$) to increase reciprocal space coverage and eliminate blind spots, the spindle axis rotates away from $[0, -1, 0]$ according to Eulerian kinematics:
-  $$\vec{u}_{\text{DIALS}} = \begin{pmatrix} -\sin\theta \cos(\chi - 90^\circ) \\ -\cos\theta \cos(\chi - 90^\circ) \\ \sin(\chi - 90^\circ) \end{pmatrix}$$
-  *(Mapped to DIALS laboratory axes $+X$ horizontal right, $+Y$ vertically up, $+Z$ along beam away from source).*
+- **Multi-Sweep Collections**: When multiple sweeps are collected at distinct tilt angles ($\Delta\chi, \Delta\theta$) to increase reciprocal space coverage and eliminate blind spots, the spindle axis rotates away from $[0, -1, 0]$ according to the empirically verified QM2 Eulerian kinematics:
+  $$\vec{u}_{\text{DIALS}} = \begin{pmatrix} -\sin(\chi - 90^\circ) \\ -\cos\theta \cos(\chi - 90^\circ) \\ -\sin\theta \cos(\chi - 90^\circ) \end{pmatrix}$$
+  *(Mapped to DIALS imgCIF laboratory axes: $+X$ horizontal right, $+Y$ vertically up, $+Z$ toward source — beam travels along $-Z$ toward the detector).*
 
 > [!CAUTION]
 > **Spindle Axis Misorientation Destroys Auto-Indexing!**
@@ -162,17 +162,18 @@ qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
 ```
 
 #### Under the Hood on the Allocated Compute Node:
-1. **Calibrated Import**:
-   Imports raw frames while overriding the stale detector origin with the true beam center from the PONI file:
+1. **Import Raw Frames**:
+   Imports raw CBF frames with the sweep's calibrated goniometer spindle axis:
    ```bash
-   dials.import path_to_scan/*.cbf \
-       geometry.detector.panel.origin="-208.324,205.764,-499.430" \
-       geometry.goniometer.axes=0,-1,0
+   dials.import path_to_scan/*.cbf geometry.goniometer.axes=0,-1,0
    ```
-2. **Detector Masking**:
-   Generates `pixels.mask` using detector module gap geometry and merges with the beamline `mask_trans.edf` mask:
+2. **Detector Calibration & Masking (`calibrated.expt`, `pixels.mask`)**:
+   Computes the full orthonormal pyFAI detector frame and trusted pixel mask, then applies them to produce `calibrated.expt` and `pixels.mask`:
    ```bash
-   dials.generate_mask imported.expt output.mask=pixels.mask
+   /nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python -u scripts/prepare_dials_calibration.py \
+       /path/to/calibration.poni . --mask-file /path/to/mask_trans.edf
+   dials.generate_mask imported.expt output.mask=base.mask
+   dials.python scripts/apply_dials_calibration.py
    ```
 3. **Multi-Threaded Spot Finding**:
    Finds diffraction peak centroids using beamline-calibrated thresholding across parallel cores:

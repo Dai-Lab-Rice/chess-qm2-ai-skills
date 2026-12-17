@@ -10,8 +10,10 @@
 #   qsub -t 1-N [-hold_jid <prev_job>] -wd "$RUN_DIR" -o "$RUN_DIR" \
 #     dials-index-array-template.sh "$RUN_DIR" "$BASE" "$RAW_BASE" "$RECIPES_DIR" "$PONI_FILE" "$MASK_FILE"
 #
-# Expected $RUN_DIR/scans.tsv columns (tab-separated):
+# Expected $RUN_DIR/scans.tsv columns (tab-separated, no header row):
 #   material <TAB> sample <TAB> temp <TAB> scan <TAB> raw_path
+# Optional environment overrides:
+#   EXPECTED_FRAMES=3651  (set to 0 to skip exact frame-count check)
 
 set -eo pipefail
 
@@ -21,11 +23,21 @@ raw_base="$3"
 recipes="$4"
 poni_file="$5"
 mask_file="${6:-}"
+expected_frames="${EXPECTED_FRAMES:-3651}"
 
-IFS=$'\t' read -r material sample temp scan raw_path < <(sed -n "${SGE_TASK_ID}p" "$run/scans.tsv")
+row=$(sed -n "${SGE_TASK_ID}p" "$run/scans.tsv")
+if [[ -z "$row" ]]; then
+    echo "ERROR: Empty scans.tsv row for SGE_TASK_ID=${SGE_TASK_ID}" >&2
+    exit 1
+fi
+IFS=$'\t' read -r material sample temp scan raw_path <<< "$row"
+if [[ "$material" == "material" && "$raw_path" == "raw_path" ]]; then
+    echo "Skipping header row at SGE_TASK_ID=${SGE_TASK_ID}"
+    exit 0
+fi
+
 work="$run/$material/$sample/$temp/$scan"
-mkdir -p "$(dirname "$work")"
-mkdir "$work"
+mkdir -p "$work"
 cd "$work"
 exec > task.log 2>&1
 
@@ -43,7 +55,9 @@ fi
 
 source /nfs/chess/sw/dials_sgomezalvarado/dials_env.sh
 frames=("$raw_base/$raw_path/"*.cbf)
-test "${#frames[@]}" -eq 3651
+if [[ "$expected_frames" -gt 0 ]]; then
+    test "${#frames[@]}" -eq "$expected_frames"
+fi
 
 dials.import "${frames[@]}" "geometry.goniometer.axes=$axis"
 dials.generate_mask imported.expt output.mask=base.mask

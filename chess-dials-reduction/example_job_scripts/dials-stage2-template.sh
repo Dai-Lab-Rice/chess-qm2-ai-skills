@@ -7,9 +7,9 @@
 #$ -o dials_stage2.log
 
 set -e
-export OMP_NUM_THREADS=${NSLOTS:-24}
-export MKL_NUM_THREADS=${NSLOTS:-24}
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 
+NIGHTLY_PYTHON="/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python"
 DIALS_ENV="/nfs/chess/sw/dials_sgomezalvarado/dials_env.sh"
 SKILLS_DIR="$HOME/.gemini/config/skills/chess-dials-reduction"
 
@@ -30,13 +30,14 @@ echo "Bravais Setting: $BRAVAIS_SETTING"
 echo "cb_op: $CB_OP"
 echo "Composition: $COMPOSITION"
 
-python3 $SKILLS_DIR/scripts/orchestrate_dials.py stage2 \
+"$NIGHTLY_PYTHON" -u "$SKILLS_DIR/scripts/orchestrate_dials.py" stage2 \
     --work-dir "$WORK_DIR" \
     --dials-env "$DIALS_ENV" \
+    --python-exec "$NIGHTLY_PYTHON" \
     --bravais-setting "$BRAVAIS_SETTING" \
     --cb-op "$CB_OP" \
     --composition "$COMPOSITION" \
-    --nproc ${NSLOTS:-24} \
+    --nproc "${NSLOTS:-24}" \
     --fix-cell \
     --absorption-level high \
     --anomalous True

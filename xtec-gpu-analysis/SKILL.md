@@ -14,7 +14,7 @@ description: >-
 
 # XTEC-GPU Analysis & Cluster Execution Skill
 
-> For any CLASSE batch submission, follow the repository-wide [Grid Engine requirements](../README.md#grid-engine-submission-requirements).
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; verify `lnx4428` queue/GPU availability before submitting CUDA jobs).
 
 This skill provides operational procedures, node separation rules, environment configurations, automated 4D dataset compilation via `nxs_analysis_tools.chess.TempDependence.to_xtec()`, and visualization standards for running GPU-accelerated X-ray Temperature Clustering (`XTEC-GPU`) on CHESS/CLASSE computing infrastructure.
 
@@ -50,7 +50,7 @@ ssh -o BatchMode=yes -o ConnectTimeout=15 <username>@lnx201.classe.cornell.edu '
 
 If unattended authentication fails:
 1. Explain that a password or Duo login in a separate terminal will **not** automatically authenticate later commands run by the agent or background subprocesses.
-2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](references/ssh-first-use.md) before creating a key or installing its public half.
+2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](../docs/ssh-first-use.md) before creating a key or installing its public half.
 3. Obtain the user's choice of passphrase protection. Prefer an existing, supported SSH agent for a protected key; use a key without a passphrase only when the user explicitly chooses that option. Reuse suitable existing keys and configuration rather than overwriting them.
 4. Keep the private key on the user's computer. Install only the public key on the user's remote account, preserving all existing authorized-key entries. Have the user enter any password or second factor directly in an interactive terminal, rather than in chat or a script. (For Windows users, use the safe Base64-encoded installation script in the guide to avoid PowerShell quoting bugs and CRLF line ending corruption).
 5. Complete setup only after a fresh `BatchMode=yes` connection succeeds and returns `CHESS_SSH_OK`. Key creation, an installation-success message, or a working interactive login alone is insufficient.
@@ -83,7 +83,9 @@ Always strictly distinguish between the machine classes on CLASSE:
   - Python interpreter: `/nfs/chess/sw/qm2_XTEC312/bin/python` (`GPU_PYTHON`)
   - CLI binary: `/nfs/chess/sw/qm2_XTEC312/bin/xtec-gpu` (`XTEC_BIN`)
   - **Do NOT use** `/nfs/chess/sw/qm2_XTEC/bin/python` (Python 3.9, which crashes on PEP 604 type unions `X | Y`).
-  - Batch Submission via Grid Engine:
+  - **GPU Pre-Flight Check (Mandatory before `qsub`)**:
+    Always check `qstat -f -q '*@lnx4428*'` and `qhost -h lnx4428 -F mem_free,cuda_free,cuda_total` from `lnx201`. If `all.q@lnx4428` is disabled (`d`) or `cuda_free < 1`, report the scheduler constraint immediately (submitting blindly will leave the job queued in `qw` indefinitely).
+  - Batch Submission via Grid Engine (when `all.q@lnx4428` is enabled and `cuda_free >= 1`):
     ```bash
     qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 <job_script>.sh
     ```

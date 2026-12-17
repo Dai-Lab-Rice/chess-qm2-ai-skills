@@ -26,6 +26,9 @@ globus whoami
 
 If the user is not signed in, direct them to run `globus login` interactively (never automate browser OAuth flows or extract stored tokens). For local Mac/Windows/Linux workstations, verify that **Globus Connect Personal** is running before initiating transfers or `globus ls`.
 
+> [!NOTE]
+> **Globus CLI v3+ / GCSv5 Consents**: On modern Globus Connect Server v5 (GCSv5) collections, `globus ls` or `globus transfer` may return a `ConsentRequired` error with an exact `globus session consent ...` command. Ask the user to run that interactive consent command once in their terminal, then retry. For GCSv5 endpoints, `globus endpoint search` may show managed collections directly or require searching by collection name.
+
 ---
 
 ## 2. Endpoint Discovery (General Workflow)

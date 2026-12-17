@@ -132,25 +132,43 @@ def stage_1(args):
         input_str,
         f"geometry.goniometer.axes={args.goniometer_axes}"
     ]
-    if detector_origin:
-        import_parts.append(f'geometry.detector.panel.origin="{detector_origin}"')
+    if args.detector_origin and not args.poni_file:
+        import_parts.append(f'geometry.detector.panel.origin="{args.detector_origin}"')
 
     import_cmd = " ".join(import_parts)
     run_cmd(import_cmd, cwd=work_dir)
 
-    # 2. Mask generation
+    # 2. Calibration (pyFAI calc_pos_zyx) & Detector Masking
+    script_dir = os.path.dirname(os.path.abspath(__file__))
     mask_file = os.path.join(work_dir, "pixels.mask")
-    gen_mask_cmd = f"{dials_env} && dials.generate_mask imported.expt output.mask={mask_file}"
-    run_cmd(gen_mask_cmd, cwd=work_dir)
+    expt_for_spots = "imported.expt"
 
-    if args.edf_mask and os.path.exists(args.edf_mask):
-        print(f"Combining with beamline calibration EDF mask: {args.edf_mask}")
-        script_dir = os.path.dirname(os.path.abspath(__file__))
-        combine_cmd = (
-            f"{dials_env} && dials.python {os.path.join(script_dir, 'mask_to_dials.py')} "
-            f"--edf {args.edf_mask} --out {mask_file} --combine-with {mask_file}"
+    if args.poni_file:
+        print(f"Preparing full pyFAI detector frame & mask from PONI: {args.poni_file}")
+        prep_cmd = (
+            f'"{args.python_exec}" -u "{os.path.join(script_dir, "prepare_dials_calibration.py")}" '
+            f'"{args.poni_file}" "{work_dir}"'
         )
-        run_cmd(combine_cmd, cwd=work_dir)
+        if args.edf_mask and os.path.exists(args.edf_mask):
+            prep_cmd += f' --mask-file "{args.edf_mask}"'
+        run_cmd(prep_cmd, cwd=work_dir)
+
+        run_cmd(f"{dials_env} && dials.generate_mask imported.expt output.mask=base.mask", cwd=work_dir)
+        run_cmd(
+            f'{dials_env} && dials.python "{os.path.join(script_dir, "apply_dials_calibration.py")}"',
+            cwd=work_dir,
+        )
+        expt_for_spots = "calibrated.expt"
+    else:
+        gen_mask_cmd = f"{dials_env} && dials.generate_mask imported.expt output.mask={mask_file}"
+        run_cmd(gen_mask_cmd, cwd=work_dir)
+        if args.edf_mask and os.path.exists(args.edf_mask):
+            print(f"Combining with beamline calibration EDF mask: {args.edf_mask}")
+            combine_cmd = (
+                f"{dials_env} && dials.python {os.path.join(script_dir, 'mask_to_dials.py')} "
+                f"--edf {args.edf_mask} --out {mask_file} --combine-with {mask_file}"
+            )
+            run_cmd(combine_cmd, cwd=work_dir)
 
     # 3. Create or verify find_spots.phil
     phil_path = os.path.join(work_dir, "find_spots.phil")
@@ -169,14 +187,14 @@ def stage_1(args):
 
     # 4. dials.find_spots (multiprocessing enabled)
     find_spots_cmd = (
-        f"{dials_env} && dials.find_spots {phil_path} imported.expt "
+        f"{dials_env} && dials.find_spots {phil_path} {expt_for_spots} "
         f"mask={mask_file} spotfinder.filter.d_min={args.d_min} mp.nproc={args.nproc}"
     )
     run_cmd(find_spots_cmd, cwd=work_dir)
 
     # 5. dials.index
     # Note: Unconstrained auto-indexing is preferred to allow discovery of supercells and true lattices
-    index_args = ["imported.expt", "strong.refl"]
+    index_args = [expt_for_spots, "strong.refl"]
     if args.constrain_symmetry:
         if args.unit_cell and args.space_group:
             index_args.append(f'indexing.known_symmetry.unit_cell="{args.unit_cell}"')
@@ -194,12 +212,11 @@ def stage_1(args):
     run_cmd(bravais_cmd, cwd=work_dir)
 
     # 7. Evaluate Bravais settings using bravais_matcher.py
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    matcher_cmd = f"python3 {os.path.join(script_dir, 'bravais_matcher.py')} --log dials.refine_bravais_settings.log"
+    matcher_cmd = f'"{args.python_exec}" "{os.path.join(script_dir, "bravais_matcher.py")}" --log dials.refine_bravais_settings.log'
     if args.unit_cell:
         matcher_cmd += f' --target-cell "{args.unit_cell}"'
-    if args.space_group:
-        matcher_cmd += f' --target-lattice "{args.space_group}"'
+    if args.target_lattice:
+        matcher_cmd += f' --target-lattice "{args.target_lattice}"'
     run_cmd(matcher_cmd, cwd=work_dir)
 
     print("\n=================================================================")
@@ -273,16 +290,18 @@ def stage_2(args):
     shutil.move(os.path.join(work_dir, "unmerged.ins"), os.path.join(refinement_dir, "unmerged.ins"))
 
     # B. Merged SHELX (for Olex2 / SHELXL)
-    merge_cmd = f"{dials_env} && dials.merge scaled.expt scaled.refl output.html=None"
+    # dials.merge outputs merged.mtz; convert MTZ to SHELX .hkl via iotbx.reflection_file_converter
+    merge_cmd = f"{dials_env} && dials.merge scaled.expt scaled.refl output.html=None output.mtz=merged.mtz"
     run_cmd(merge_cmd, cwd=work_dir)
 
-    merged_export_cmd = (
-        f"{dials_env} && dials.export merged.expt merged.refl "
-        f"format=shelx composition={args.composition} shelx.scale=False output.reflections=merged.hkl output.experiment=merged.ins"
+    merged_hkl = os.path.join(refinement_dir, "merged.hkl")
+    merged_ins = os.path.join(refinement_dir, "merged.ins")
+    convert_cmd = (
+        f'{dials_env} && iotbx.reflection_file_converter merged.mtz '
+        f'--shelx="{merged_hkl}" --label="IMEAN,SIGIMEAN"'
     )
-    run_cmd(merged_export_cmd, cwd=work_dir)
-    shutil.move(os.path.join(work_dir, "merged.hkl"), os.path.join(refinement_dir, "merged.hkl"))
-    shutil.move(os.path.join(work_dir, "merged.ins"), os.path.join(refinement_dir, "merged.ins"))
+    run_cmd(convert_cmd, cwd=work_dir)
+    shutil.copyfile(os.path.join(refinement_dir, "unmerged.ins"), merged_ins)
 
     print("\n=================================================================")
     print("=== Stage 2 Complete! Refinement files ready in for_refinement/ ===")
@@ -303,6 +322,11 @@ def main():
         default="/nfs/chess/sw/dials_sgomezalvarado/dials_env.sh",
         help="Path to dials_env.sh activation script"
     )
+    common_args.add_argument(
+        "--python-exec",
+        default="/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python",
+        help="Designated scientific Python interpreter (with pyFAI, fabio, h5py)"
+    )
 
     # Subcommand: stage1
     p1 = subparsers.add_parser("stage1", parents=[common_args], help="Run Stage 1: Import, Spotfinding, Index, Bravais")
@@ -316,8 +340,9 @@ def main():
     p1.add_argument("--global-threshold", type=int, default=5000, help="Spotfinder global intensity threshold")
     p1.add_argument("--d-min", type=float, default=0.75, help="High-resolution spotfinder filter cut-off in Angstroms")
     p1.add_argument("--nproc", type=int, default=32, help="Number of CPU cores for parallel spot finding")
-    p1.add_argument("--unit-cell", help="Target unit cell for Bravais ranking: 'a b c alpha beta gamma'")
-    p1.add_argument("--space-group", help="Target space group symbol for Bravais ranking (e.g. P6322)")
+    p1.add_argument("--unit-cell", help="Target unit cell for Bravais ranking: 'a,b,c,alpha,beta,gamma'")
+    p1.add_argument("--space-group", help="Target space group symbol for constrained indexing (e.g. P6322)")
+    p1.add_argument("--target-lattice", help="Target Pearson Bravais lattice for Bravais ranking (e.g. hP, oC, tP)")
     p1.add_argument("--constrain-symmetry", action="store_true", help="Force indexing against known unit cell & space group (default: False)")
 
     # Subcommand: stage2

@@ -39,19 +39,11 @@ def convert_edf_to_dials_mask(edf_file, output_mask, existing_dials_mask=None):
         img = fabio.open(edf_file)
         data = img.data
     except ImportError:
-        # Fallback to anaconda3_jpcr which has fabio preinstalled
-        import subprocess, tempfile
-        tmp_npy = tempfile.mktemp(suffix=".npy")
-        jpcr_py = "/nfs/chess/sw/anaconda3_jpcr/bin/python"
-        cmd = f'{jpcr_py} -c "import fabio, numpy as np; np.save(\'{tmp_npy}\', fabio.open(\'{edf_file}\').data)"'
-        sub_env = os.environ.copy()
-        sub_env.pop("PYTHONPATH", None)
-        res = subprocess.call(cmd, shell=True, env=sub_env)
-        if res == 0 and os.path.exists(tmp_npy):
-            data = np.load(tmp_npy)
-            os.remove(tmp_npy)
-        else:
-            raise RuntimeError(f"Failed to read EDF mask {edf_file} using fabio.")
+        raise RuntimeError(
+            "fabio is not installed in this dials.python environment. "
+            "Use prepare_dials_calibration.py (with /nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python) "
+            "followed by apply_dials_calibration.py (with dials.python) instead."
+        )
 
     # EDF convention: 0 = valid / trusted, >0 = masked / untrusted
     trusted_np = (data == 0)

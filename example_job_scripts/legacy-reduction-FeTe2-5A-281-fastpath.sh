@@ -12,7 +12,7 @@ echo "=== Legacy CHESS Reduction Fast-Path Job ==="
 echo "Running on host: $(hostname)"
 echo "Date: $(date) | User: ${USER} | Job ID: ${JOB_ID}"
 
-/nfs/chess/sw/anaconda3_jpcr/bin/python -u ${HOME}/Documents/automate_legacy_workflow/scripts/orchestrate_reduction.py \
+/nfs/chess/sw/anaconda3_jpcr/bin/python -u ${HOME}/.gemini/config/skills/chess-legacy-reduction/scripts/orchestrate_reduction.py \
   --cycle 2026-2 \
   --experiment gomez-al-4850-a \
   --sample FeTe2 \
