@@ -136,7 +136,7 @@ Because NXRefine and Legacy CHESS data structures use different axis ordering co
   scissors.cut_data(center=(-0.5, 0.0, 0.0), window=(0.25, 0.2, 0.2))
   ```
 
-### 3.5 Temperature Series Discovery & Normalization
+### 3.5 Temperature Series Discovery, Scan Provenance & Lattice Metadata
 - Temperature keys can appear as integers (`15`), floats (`15.5`), or filesystem string notation (`'15p5'`).
 - `TempDict` provides transparent polymorphic access:
   ```python
@@ -144,6 +144,8 @@ Because NXRefine and Legacy CHESS data structures use different axis ordering co
   ```
 - **Discovery**: Always discover temperatures dynamically using `sample.find_temperatures()`.
 - **Loading**: Use `sample.load_datasets(temperatures=[...])`.
+- **Do Not Assume Scan Intent From Directory Names**: Adjacent temperature folders (e.g., `T` vs. `T+1`) can correspond to different exposure times, rotation counts, or re-measured runs after a flagged bad scan. Always check SPEC scan headers and beamtime logs when choosing datasets (for instance, shorter-exposure single-rotation scans are commonly used to avoid Bragg saturation in unit-cell refinement, whereas longer multi-rotation scans target diffuse scattering).
+- **Lightweight NXRefine Unit-Cell Extraction**: Refined lattice parameters are stored as scalar fields inside each NXRefine wrapper (`*_<T>.nxs`) under `/entry/sample/unitcell_a`, `unitcell_b`, `unitcell_c`, `unitcell_alpha`, `unitcell_beta`, and `unitcell_gamma` (with the $3\times 3$ orientation matrix at `/f1/instrument/detector/orientation_matrix`). Reading these scalar HDF5 fields directly via `h5py` uses negligible memory and avoids transferring or loading 3D volumes when plotting $a(T)$ or $c(T)$.
 
 ### 3.6 Colormaps, LogNorm & True Physical Aspect Ratio Calibration
 - **LogNorm Cutoffs**: In `plot_slice(..., logscale=True)`, set `vmin > 0` (e.g. `vmin=1, vmax=1e4`) to avoid `LogNorm` errors on zero or negative masked counts.

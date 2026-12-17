@@ -74,17 +74,16 @@ At CHESS ID4B/QM2 with the Pilatus 6M detector in transmission geometry, the dif
 > [!IMPORTANT]
 > **Raw Pilatus 6M CBF Headers Contain Stale Beam Center Values!**
 > - The mini-CBF header written by the detector computer frequently records a default uncalibrated beam centre: $(334.54, 433.44)\text{ mm}$ ($(1945, 2520)\text{ px}$).
-> - The true calibrated transmission beam centre from the pyFAI calibration (`ceO2_15keV_trans.poni`) is:
->   $$\text{Beam Centre} = (208.32, 205.76)\text{ mm} \quad ((1211.2, 1196.3)\text{ px}), \quad \text{Distance} = 499.43\text{ mm}$$
-> - **Converting pyFAI PONI to DIALS Panel Origin**:
->   In pyFAI (C-order, meters): $Poni_1$ is slow/Y axis, $Poni_2$ is fast/X axis, and $Distance$ is sample-to-detector distance.
->   In DIALS (laboratory frame, millimeters):
+> - **Recommended General Calibration (`pyFAI` `calc_pos_zyx` + `dials.python`)**:
+>   Use [`scripts/prepare_dials_calibration.py`](scripts/prepare_dials_calibration.py) (with `/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python`) to compute the full orthonormal detector frame (`origin`, `fast`, `slow`), `wavelength`, and `trusted.npy` from any pyFAI `.poni` and `.edf` mask, then apply them with `dials.python` via [`scripts/apply_dials_calibration.py`](scripts/apply_dials_calibration.py) (`panel.set_frame(...)`, `experiment.beam.set_wavelength(...)`, intersecting `trusted.npy` with `dials.generate_mask`'s `base.mask` into `pixels.mask`).
+> - **Analytic Shortcut (Orthogonal Transmission Geometry, e.g. `ceO2_15keV_trans.poni`)**:
+>   In pyFAI (C-order, meters): $Poni_1$ is slow/Y axis, $Poni_2$ is fast/X axis, and $Distance$ is sample-to-detector distance. In DIALS (laboratory frame, millimeters):
 >   $$\text{origin} = (-Poni_2 \times 1000, \, +Poni_1 \times 1000, \, -Distance \times 1000)$$
 >   *Example:* For `ceO2_15keV_trans.poni` ($Poni_1=0.205764$, $Poni_2=0.208324$, $Distance=0.499430$):
 >   ```text
 >   geometry.detector.panel.origin="-208.324,205.764,-499.430"
 >   ```
-> - **Impact of Omission**: If this calibrated origin is omitted, DIALS attempts to fit spot centroids against predictions offset by $126\text{ mm}$. Mosaicity artificially inflates to $>2.5^\circ$, shoeboxes expand to $1583 \times 1646\text{ px} \times 295\text{ frames}$, and `dials.integrate` crashes with a catastrophic **`MemoryError` (180 GB shoebox memory)**.
+> - **Impact of Omission**: If the calibrated origin is omitted, DIALS attempts to fit spot centroids against predictions offset by $126\text{ mm}$. Mosaicity artificially inflates to $>2.5^\circ$, shoeboxes expand to $1583 \times 1646\text{ px} \times 295\text{ frames}$, and `dials.integrate` crashes with a catastrophic **`MemoryError` (180 GB shoebox memory)**.
 
 ---
 
@@ -176,9 +175,12 @@ qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
    dials.generate_mask imported.expt output.mask=pixels.mask
    ```
 3. **Multi-Threaded Spot Finding**:
-   Finds diffraction peak centroids using beamline-calibrated thresholding across 24 parallel cores:
+   Finds diffraction peak centroids using beamline-calibrated thresholding across parallel cores:
    ```bash
-   dials.find_spots find_spots.phil imported.expt mask=pixels.mask spotfinder.filter.d_min=0.75 mp.nproc=24
+   dials.find_spots calibrated.expt mask=pixels.mask \
+       spotfinder.filter.d_min=0.75 \
+       spotfinder.threshold.dispersion.global_threshold=5000 \
+       mp.nproc="$NSLOTS"
    ```
 4. **Auto-Indexing & Symmetry Constraints**:
    - **For Reciprocal Space Orientation Solving (`ormatrix_auto.nxs` for streaming / Huber cradle)**:
@@ -186,16 +188,39 @@ qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
      > **Always Enforce Target Space Group & Unit Cell!**
      > Running unconstrained `dials.index` defaults to primitive $P1$, which can arbitrarily permute axes (e.g. assigning the hexagonal $c$-axis to $a$, and setting $\alpha=60^\circ$ instead of $\gamma=120^\circ$). When prior lattice info is known, explicitly constrain indexing:
      > ```bash
-     > dials.index imported.expt strong.refl space_group="{space_group}" unit_cell="{a},{b},{c},{alpha},{beta},{gamma}"
+     > dials.index calibrated.expt strong.refl \
+     >     "indexing.known_symmetry.space_group=${space_group}" \
+     >     "indexing.known_symmetry.unit_cell=${a},${b},${c},${alpha},${beta},${gamma}"
      > ```
      > If the space group is uncertain, run `dials.refine_bravais_settings`, select the matching Bravais solution (`bravais_setting_*.expt`), and use that reindexed model for `dials_to_orm.py`. **Never feed unrefined $P1$ models to `dials_to_orm.py`.**
    - **For Unknown Supercell / Modulated Structure Exploration**:
      Run unconstrained auto-indexing to avoid rejecting superlattice reflections:
      ```bash
-     dials.index imported.expt strong.refl
+     dials.index calibrated.expt strong.refl
      ```
 5. **Bravais Setting Scoring & Reindexing**:
    Executes `dials.refine_bravais_settings indexed.expt indexed.refl`, then runs `bravais_matcher.py` to rank candidate Bravais settings. Reindexing (`dials.reindex`) ensures standard crystallographic axis convention.
+
+---
+
+### 4.1a Index-Only SGE Array Mode (Multi-Temperature / Multi-Scan Cell Extraction)
+
+When you only need indexed unit cells across many temperatures or samples (for example, checking lattice parameters from short-exposure, unsaturated Bragg sweeps without running full integration), use [`example_job_scripts/dials-index-array-template.sh`](example_job_scripts/dials-index-array-template.sh) with a tab-separated `scans.tsv` manifest (`material`, `sample`, `temp`, `scan`, `raw_path`):
+
+- **Selecting Scans Without Assuming Intent**: Never infer scan purpose from temperature labels alone—check the SPEC file and beamtime log for exposure times, scan ranges, and any flagged/bad runs. Exposure times vary by experiment, though the **shortest-exposure sweep** at each temperature is usually best for DIALS indexing/refinement because it minimizes Bragg peak saturation. Always verify each directory has the expected `3651` `.cbf` frames before populating `scans.tsv`.
+- **Automatic Spindle & Optional Seed Cell Extraction ([`scripts/prepare_dials_inputs.py`](scripts/prepare_dials_inputs.py))**:
+  - Reads `#S` and `#P0` (`theta`, `chi`) from the SPEC scan file to write `axis.txt`.
+  - Optionally searches `/nfs/chess/id4baux/{cycle}/{experiment}/nxrefine/{material}/{sample}/{near}/` (e.g., offsets `0,-1,1`) for `transform.nxs` and `/entry/sample/unitcell_{a,b,c,alpha,beta,gamma}` to write `cell.txt` and `input_provenance.json`.
+  - > [!WARNING]
+    > **Explicit Temperature-Neighborhood Caveat (`--near-offsets`)**: Searching nearby temperatures (such as `T`, `T-1`, `T+1`) assumes the crystal structure is continuous across that offset. Because a structural phase transition can occur even $1\text{ K}$ away, always inspect `input_provenance.json`, treat near-temperature seeded cells cautiously, and fall back to unconstrained `dials.index` whenever seeded indexing fails (handled automatically in the array template).
+- **Queueing, Concurrency & Chaining**:
+  Use the standard AVX2 compute queue (`all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*`), export `OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1` (since DIALS parallelizes via `mp.nproc="$NSLOTS"`), throttle concurrent array tasks with `-tc 3`, and chain behind earlier jobs with `-hold_jid <job_id>`:
+  ```bash
+  qsub -t 1-17 -tc 3 -hold_jid 991 -wd "$RUN_DIR" -o "$RUN_DIR" \
+      example_job_scripts/dials-index-array-template.sh \
+      "$RUN_DIR" "$BASE" "$RAW_BASE" "$RECIPES_DIR" "$PONI_FILE" "$MASK_FILE"
+  ```
+  Each task stops cleanly after `dials.index`, `dials.show indexed.expt indexed.refl > indexed_summary.txt`, and `touch indexing_complete`.
 
 ---
 
