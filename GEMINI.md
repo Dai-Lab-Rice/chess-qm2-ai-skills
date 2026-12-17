@@ -61,9 +61,9 @@ The login node is strictly restricted to:
 
 ### 3.3 Mandatory Execution Protocol & Designated Python Interpreters
 1. **Batch Compute via Sun Grid Engine (`qsub`)**:
-   All data processing pipelines must be packaged as bash wrapper scripts and submitted to SGE using the standard CHESS queues and resources:
-   - **AVX2 Compute Nodes**: `qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=120G -pe sge_pe 24/32 script.sh` (or `-pe sge_pe 16` with `-tc 3` for array indexing jobs)
-   - **Dedicated GPU Compute**: `qsub -l cuda_free=1 script.sh` (targeting `lnx4428`)
+   All data processing pipelines must be packaged as bash wrapper scripts and submitted to SGE using the standard CHESS queues and resources (at least `mem_free=200G` and `-pe sge_pe 16` on one host):
+   - **AVX2 Compute Nodes**: `qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=200G -pe sge_pe 24 script.sh` (or `-pe sge_pe 16` with `-tc 3` and `-hold_jid <job_id>` for array indexing jobs)
+   - **Dedicated GPU Compute**: `qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 script.sh` (targeting `lnx4428`)
 2. **Interactive Worker Sessions (`qrsh` / `qlogin`)**:
    If step-by-step interactive debugging or immediate visual inspection is strictly required, request an interactive compute worker slot:
    ```bash
@@ -94,5 +94,5 @@ The login node is strictly restricted to:
      ```
   3. **Direct Execution / Dispatch**: Set permissions and execute or submit the remote file cleanly:
      ```bash
-     ssh lnx201 "chmod +x /path/to/remote/destination.sh && qsub /path/to/remote/destination.sh"
+     ssh lnx201 "chmod +x /path/to/remote/destination.sh && qsub -q all.q -l mem_free=200G -pe sge_pe 16 /path/to/remote/destination.sh"
      ```
