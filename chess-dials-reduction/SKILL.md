@@ -5,6 +5,8 @@ description: Single-crystal diffraction data reduction and integration pipeline 
 
 # CHESS DIALS Data Reduction & Crystallographic Refinement Pipeline (`chess-dials-reduction`)
 
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; zero compute on `lnx201`).
+
 This skill automates the data reduction of single-crystal synchrotron X-ray diffraction datasets collected on the Pilatus 6M detector at the **CHESS ID4B/QM2 beamline** using the **DIALS** (Diffraction Integration for Advanced Light Sources) processing framework.
 
 The output of this pipeline is a dual reflection bundle (`for_refinement/`) containing:
@@ -24,7 +26,7 @@ ssh -o BatchMode=yes -o ConnectTimeout=15 <username>@lnx201.classe.cornell.edu '
 
 If unattended authentication fails:
 1. Explain that a password or Duo login in a separate terminal will **not** automatically authenticate later commands run by the agent or background subprocesses.
-2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](references/ssh-first-use.md) before creating a key or installing its public half.
+2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](../docs/ssh-first-use.md) before creating a key or installing its public half.
 3. Obtain the user's choice of passphrase protection. Prefer an existing, supported SSH agent for a protected key; use a key without a passphrase only when the user explicitly chooses that option. Reuse suitable existing keys and configuration rather than overwriting them.
 4. Keep the private key on the user's computer. Install only the public key on the user's remote account, preserving all existing authorized-key entries. Have the user enter any password or second factor directly in an interactive terminal, rather than in chat or a script. (For Windows users, use the safe Base64-encoded installation script in the guide to avoid PowerShell quoting bugs and CRLF line ending corruption).
 5. Complete setup only after a fresh `BatchMode=yes` connection succeeds and returns `CHESS_SSH_OK`. Key creation, an installation-success message, or a working interactive login alone is insufficient.
@@ -39,7 +41,7 @@ If unattended authentication fails:
 > - **Permitted on `lnx201`**: Filesystem navigation, reading/editing scripts, checking logs (`tail -f`), monitoring queues (`qstat`), and submitting jobs (`qsub`).
 > - **Mandatory Compute Pattern**:
 >   - **Batch Execution (`qsub`)**: BOTH Stage 1 (pilot import, spotfinding, indexing, Bravais settings) and Stage 2 (reindexing, refinement, integration, scaling, export) **MUST be submitted as SGE batch jobs** to compute nodes (`all.q@lnx307*`, `lnx311*`, `lnx312*`, `lnx313*`).
->   - **Interactive Compute (`qrsh`)**: If interactive debugging or inspection is strictly required, the user or agent must request an interactive allocation via `qrsh -q interactive.q -l mem_free=64G -pe sge_pe 8` and execute commands **only after the shell transitions to the allocated compute worker node**.
+>   - **Interactive Compute (`qrsh`)**: If interactive debugging or inspection is strictly required, the user or agent must request an interactive allocation via `qrsh -q interactive.q -l mem_free=350G` (add `-pe sge_pe 20` if more cores are needed) and execute commands **only after the shell transitions to the allocated compute worker node**.
 
 ### 1.2 Software & Environment
 On CLASSE cluster compute nodes (`lnx307`, `lnx311`, `lnx312`, `lnx313`), DIALS is activated via:
@@ -56,9 +58,9 @@ At CHESS ID4B/QM2 with the Pilatus 6M detector in transmission geometry, the dif
   ```text
   geometry.goniometer.axes=0,-1,0
   ```
-- **Multi-Sweep Collections**: When multiple sweeps are collected at distinct tilt angles ($\Delta\chi, \Delta\theta$) to increase reciprocal space coverage and eliminate blind spots, the spindle axis rotates away from $[0, -1, 0]$ according to Eulerian kinematics:
-  $$\vec{u}_{\text{DIALS}} = \begin{pmatrix} -\sin\theta \cos(\chi - 90^\circ) \\ -\cos\theta \cos(\chi - 90^\circ) \\ \sin(\chi - 90^\circ) \end{pmatrix}$$
-  *(Mapped to DIALS laboratory axes $+X$ horizontal right, $+Y$ vertically up, $+Z$ along beam away from source).*
+- **Multi-Sweep Collections**: When multiple sweeps are collected at distinct tilt angles ($\Delta\chi, \Delta\theta$) to increase reciprocal space coverage and eliminate blind spots, the spindle axis rotates away from $[0, -1, 0]$ according to the empirically verified QM2 Eulerian kinematics:
+  $$\vec{u}_{\text{DIALS}} = \begin{pmatrix} -\sin(\chi - 90^\circ) \\ -\cos\theta \cos(\chi - 90^\circ) \\ -\sin\theta \cos(\chi - 90^\circ) \end{pmatrix}$$
+  *(Mapped to DIALS imgCIF laboratory axes: $+X$ horizontal right, $+Y$ vertically up, $+Z$ toward source — beam travels along $-Z$ toward the detector).*
 
 > [!CAUTION]
 > **Spindle Axis Misorientation Destroys Auto-Indexing!**
@@ -72,17 +74,16 @@ At CHESS ID4B/QM2 with the Pilatus 6M detector in transmission geometry, the dif
 > [!IMPORTANT]
 > **Raw Pilatus 6M CBF Headers Contain Stale Beam Center Values!**
 > - The mini-CBF header written by the detector computer frequently records a default uncalibrated beam centre: $(334.54, 433.44)\text{ mm}$ ($(1945, 2520)\text{ px}$).
-> - The true calibrated transmission beam centre from the pyFAI calibration (`ceO2_15keV_trans.poni`) is:
->   $$\text{Beam Centre} = (208.32, 205.76)\text{ mm} \quad ((1211.2, 1196.3)\text{ px}), \quad \text{Distance} = 499.43\text{ mm}$$
-> - **Converting pyFAI PONI to DIALS Panel Origin**:
->   In pyFAI (C-order, meters): $Poni_1$ is slow/Y axis, $Poni_2$ is fast/X axis, and $Distance$ is sample-to-detector distance.
->   In DIALS (laboratory frame, millimeters):
+> - **Recommended General Calibration (`pyFAI` `calc_pos_zyx` + `dials.python`)**:
+>   Use [`scripts/prepare_dials_calibration.py`](scripts/prepare_dials_calibration.py) (with `/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python`) to compute the full orthonormal detector frame (`origin`, `fast`, `slow`), `wavelength`, and `trusted.npy` from any pyFAI `.poni` and `.edf` mask, then apply them with `dials.python` via [`scripts/apply_dials_calibration.py`](scripts/apply_dials_calibration.py) (`panel.set_frame(...)`, `experiment.beam.set_wavelength(...)`, intersecting `trusted.npy` with `dials.generate_mask`'s `base.mask` into `pixels.mask`).
+> - **Analytic Shortcut (Orthogonal Transmission Geometry, e.g. `ceO2_15keV_trans.poni`)**:
+>   In pyFAI (C-order, meters): $Poni_1$ is slow/Y axis, $Poni_2$ is fast/X axis, and $Distance$ is sample-to-detector distance. In DIALS (laboratory frame, millimeters):
 >   $$\text{origin} = (-Poni_2 \times 1000, \, +Poni_1 \times 1000, \, -Distance \times 1000)$$
 >   *Example:* For `ceO2_15keV_trans.poni` ($Poni_1=0.205764$, $Poni_2=0.208324$, $Distance=0.499430$):
 >   ```text
 >   geometry.detector.panel.origin="-208.324,205.764,-499.430"
 >   ```
-> - **Impact of Omission**: If this calibrated origin is omitted, DIALS attempts to fit spot centroids against predictions offset by $126\text{ mm}$. Mosaicity artificially inflates to $>2.5^\circ$, shoeboxes expand to $1583 \times 1646\text{ px} \times 295\text{ frames}$, and `dials.integrate` crashes with a catastrophic **`MemoryError` (180 GB shoebox memory)**.
+> - **Impact of Omission**: If the calibrated origin is omitted, DIALS attempts to fit spot centroids against predictions offset by $126\text{ mm}$. Mosaicity artificially inflates to $>2.5^\circ$, shoeboxes expand to $1583 \times 1646\text{ px} \times 295\text{ frames}$, and `dials.integrate` crashes with a catastrophic **`MemoryError` (180 GB shoebox memory)**.
 
 ---
 
@@ -150,7 +151,7 @@ Submit Stage 1 as an SGE batch job from `lnx201` targeting compute nodes:
 
 ```bash
 qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
-     -l mem_free=64G -pe sge_pe 24 \
+     -l mem_free=200G -pe sge_pe 24 \
      example_job_scripts/dials-stage1-template.sh \
      "/nfs/chess/id4baux/{cycle}/{experiment}/dials/{sample}/{sample_id}/{temp}" \
      "/nfs/chess/id4b/{cycle}/{experiment}/raw6M/{sample}/{sample_id}/{temp}/scan_002" \
@@ -161,22 +162,26 @@ qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
 ```
 
 #### Under the Hood on the Allocated Compute Node:
-1. **Calibrated Import**:
-   Imports raw frames while overriding the stale detector origin with the true beam center from the PONI file:
+1. **Import Raw Frames**:
+   Imports raw CBF frames with the sweep's calibrated goniometer spindle axis:
    ```bash
-   dials.import path_to_scan/*.cbf \
-       geometry.detector.panel.origin="-208.324,205.764,-499.430" \
-       geometry.goniometer.axes=0,-1,0
+   dials.import path_to_scan/*.cbf geometry.goniometer.axes=0,-1,0
    ```
-2. **Detector Masking**:
-   Generates `pixels.mask` using detector module gap geometry and merges with the beamline `mask_trans.edf` mask:
+2. **Detector Calibration & Masking (`calibrated.expt`, `pixels.mask`)**:
+   Computes the full orthonormal pyFAI detector frame and trusted pixel mask, then applies them to produce `calibrated.expt` and `pixels.mask`:
    ```bash
-   dials.generate_mask imported.expt output.mask=pixels.mask
+   /nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python -u scripts/prepare_dials_calibration.py \
+       /path/to/calibration.poni . --mask-file /path/to/mask_trans.edf
+   dials.generate_mask imported.expt output.mask=base.mask
+   dials.python scripts/apply_dials_calibration.py
    ```
 3. **Multi-Threaded Spot Finding**:
-   Finds diffraction peak centroids using beamline-calibrated thresholding across 24 parallel cores:
+   Finds diffraction peak centroids using beamline-calibrated thresholding across parallel cores:
    ```bash
-   dials.find_spots find_spots.phil imported.expt mask=pixels.mask spotfinder.filter.d_min=0.75 mp.nproc=24
+   dials.find_spots calibrated.expt mask=pixels.mask \
+       spotfinder.filter.d_min=0.75 \
+       spotfinder.threshold.dispersion.global_threshold=5000 \
+       mp.nproc="$NSLOTS"
    ```
 4. **Auto-Indexing & Symmetry Constraints**:
    - **For Reciprocal Space Orientation Solving (`ormatrix_auto.nxs` for streaming / Huber cradle)**:
@@ -184,16 +189,39 @@ qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
      > **Always Enforce Target Space Group & Unit Cell!**
      > Running unconstrained `dials.index` defaults to primitive $P1$, which can arbitrarily permute axes (e.g. assigning the hexagonal $c$-axis to $a$, and setting $\alpha=60^\circ$ instead of $\gamma=120^\circ$). When prior lattice info is known, explicitly constrain indexing:
      > ```bash
-     > dials.index imported.expt strong.refl space_group="{space_group}" unit_cell="{a},{b},{c},{alpha},{beta},{gamma}"
+     > dials.index calibrated.expt strong.refl \
+     >     "indexing.known_symmetry.space_group=${space_group}" \
+     >     "indexing.known_symmetry.unit_cell=${a},${b},${c},${alpha},${beta},${gamma}"
      > ```
      > If the space group is uncertain, run `dials.refine_bravais_settings`, select the matching Bravais solution (`bravais_setting_*.expt`), and use that reindexed model for `dials_to_orm.py`. **Never feed unrefined $P1$ models to `dials_to_orm.py`.**
    - **For Unknown Supercell / Modulated Structure Exploration**:
      Run unconstrained auto-indexing to avoid rejecting superlattice reflections:
      ```bash
-     dials.index imported.expt strong.refl
+     dials.index calibrated.expt strong.refl
      ```
 5. **Bravais Setting Scoring & Reindexing**:
    Executes `dials.refine_bravais_settings indexed.expt indexed.refl`, then runs `bravais_matcher.py` to rank candidate Bravais settings. Reindexing (`dials.reindex`) ensures standard crystallographic axis convention.
+
+---
+
+### 4.1a Index-Only SGE Array Mode (Multi-Temperature / Multi-Scan Cell Extraction)
+
+When you only need indexed unit cells across many temperatures or samples (for example, checking lattice parameters from short-exposure, unsaturated Bragg sweeps without running full integration), use [`example_job_scripts/dials-index-array-template.sh`](example_job_scripts/dials-index-array-template.sh) with a tab-separated `scans.tsv` manifest (`material`, `sample`, `temp`, `scan`, `raw_path`):
+
+- **Selecting Scans Without Assuming Intent**: Never infer scan purpose from temperature labels alone—check the SPEC file and beamtime log for exposure times, scan ranges, and any flagged/bad runs. Exposure times vary by experiment, though the **shortest-exposure sweep** at each temperature is usually best for DIALS indexing/refinement because it minimizes Bragg peak saturation. Always verify each directory has the expected `3651` `.cbf` frames before populating `scans.tsv`.
+- **Automatic Spindle & Optional Seed Cell Extraction ([`scripts/prepare_dials_inputs.py`](scripts/prepare_dials_inputs.py))**:
+  - Reads `#S` and `#P0` (`theta`, `chi`) from the SPEC scan file to write `axis.txt`.
+  - Optionally searches `/nfs/chess/id4baux/{cycle}/{experiment}/nxrefine/{material}/{sample}/{near}/` (e.g., offsets `0,-1,1`) for `transform.nxs` and `/entry/sample/unitcell_{a,b,c,alpha,beta,gamma}` to write `cell.txt` and `input_provenance.json`.
+  - > [!WARNING]
+    > **Explicit Temperature-Neighborhood Caveat (`--near-offsets`)**: Searching nearby temperatures (such as `T`, `T-1`, `T+1`) assumes the crystal structure is continuous across that offset. Because a structural phase transition can occur even $1\text{ K}$ away, always inspect `input_provenance.json`, treat near-temperature seeded cells cautiously, and fall back to unconstrained `dials.index` whenever seeded indexing fails (handled automatically in the array template).
+- **Queueing, Concurrency & Chaining**:
+  Use the standard AVX2 compute queue (`all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*`), export `OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1` (since DIALS parallelizes via `mp.nproc="$NSLOTS"`), throttle concurrent array tasks with `-tc 3`, and chain behind earlier jobs with `-hold_jid <job_id>`:
+  ```bash
+  qsub -t 1-17 -tc 3 -hold_jid 991 -wd "$RUN_DIR" -o "$RUN_DIR" \
+      example_job_scripts/dials-index-array-template.sh \
+      "$RUN_DIR" "$BASE" "$RAW_BASE" "$RECIPES_DIR" "$PONI_FILE" "$MASK_FILE"
+  ```
+  Each task stops cleanly after `dials.index`, `dials.show indexed.expt indexed.refl > indexed_summary.txt`, and `touch indexing_complete`.
 
 ---
 
@@ -216,7 +244,7 @@ Submit the Stage 2 batch job to Sun Grid Engine (`qsub`):
 
 ```bash
 qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
-     -l mem_free=120G -pe sge_pe 24 \
+     -l mem_free=200G -pe sge_pe 24 \
      example_job_scripts/dials-stage2-template.sh \
      "/nfs/chess/id4baux/{cycle}/{experiment}/dials/{sample}/{sample_id}/{temp}" \
      "12" \

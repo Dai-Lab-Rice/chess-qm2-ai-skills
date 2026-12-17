@@ -10,6 +10,8 @@ description: >-
 
 # CHESS Temperature-Dependent Data Analysis Skill (`temperature-series-analysis`)
 
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; interactive `qrsh -q interactive.q -l mem_free=350G`).
+
 This skill provides operational workflows, API runbooks, and reference scripts for analyzing multi-temperature reciprocal space series at the CHESS ID4B/QM2 beamline using `nxs_analysis_tools.chess.TempDependence`.
 
 ---
@@ -53,6 +55,10 @@ print("Discovered temperatures:", td.temperatures)
 # 2. Lazy load all datasets matching a specific pattern (e.g. streaming lite volumes)
 td.load_datasets(file_ending="3rot_hkli_lite.nxs", print_tree=False)
 ```
+
+> [!NOTE]
+> **Extracting Lattice Parameters vs. Temperature Without Loading Volumes**:
+> For NXRefine datasets (`*_<T>.nxs`), refined lattice parameters and orientation matrices can be read directly as scalar HDF5 fields without loading 3D volumes (and always check SPEC/beamtime logs for scan exposure provenance)—see [`chess-nxrefine`](../chess-nxrefine/SKILL.md).
 
 ---
 

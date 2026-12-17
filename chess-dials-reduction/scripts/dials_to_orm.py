@@ -90,10 +90,10 @@ def dials_to_huber_ub(a_real, b_real, c_real, unit_cell):
     """
     Transform DIALS reciprocal basis vectors into the Huber 4-circle cradle UB matrix.
     
-    DIALS Laboratory Frame:
+    DIALS Laboratory Frame (imgCIF):
       +X: horizontal right (pointing towards ring exterior / detector inboard)
       +Y: vertical up
-      +Z: along beam (source to sample / away from source)
+      +Z: along beam toward source (beam travels along -Z toward detector)
       Rotation axis (nominal): [0, -1, 0] (downward)
       
     Huber Cradle Frame (CHESS QM2 / libhkl.so):

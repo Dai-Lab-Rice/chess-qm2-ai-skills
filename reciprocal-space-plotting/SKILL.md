@@ -10,6 +10,8 @@ description: >-
 
 # 2D Reciprocal Space Plotting & Slicing Skill (`reciprocal-space-plotting`)
 
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; interactive `qrsh -q interactive.q -l mem_free=350G`).
+
 This skill provides fast, copy-paste-ready Python recipes and operational standards for generating 2D reciprocal space cross-sections and publication-quality diagnostic figures from 3D NeXus datasets (`.nxs`, `.h5`).
 
 ---

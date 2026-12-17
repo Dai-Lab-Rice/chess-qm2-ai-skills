@@ -11,6 +11,8 @@ description: >-
 
 # CHESS Reciprocal Space Reduction & Streaming Pipeline Skill (`chess-legacy-reduction`)
 
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; AVX2 pool for `libhkl.so`).
+
 This skill defines the operational standards, path conventions, cluster etiquette, and execution procedures for automating the legacy "CHESS" data reduction workflow for the QM2 beamline.
 
 ---
@@ -26,7 +28,7 @@ ssh -o BatchMode=yes -o ConnectTimeout=15 <username>@lnx201.classe.cornell.edu '
 
 If unattended authentication fails:
 1. Explain that a password or Duo login in a separate terminal will **not** automatically authenticate later commands run by the agent or background subprocesses.
-2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](references/ssh-first-use.md) before creating a key or installing its public half.
+2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](../docs/ssh-first-use.md) before creating a key or installing its public half.
 3. Obtain the user's choice of passphrase protection. Prefer an existing, supported SSH agent for a protected key; use a key without a passphrase only when the user explicitly chooses that option. Reuse suitable existing keys and configuration rather than overwriting them.
 4. Keep the private key on the user's computer. Install only the public key on the user's remote account, preserving all existing authorized-key entries. Have the user enter any password or second factor directly in an interactive terminal, rather than in chat or a script. (For Windows users, use the safe Base64-encoded installation script in the guide to avoid PowerShell quoting bugs and CRLF line ending corruption).
 5. Complete setup only after a fresh `BatchMode=yes` connection succeeds and returns `CHESS_SSH_OK`. Key creation, an installation-success message, or a working interactive login alone is insufficient.
@@ -53,7 +55,7 @@ If unattended authentication fails:
        1. Login to the login node: `ssh <username>@lnx201.classe.cornell.edu`
        2. Request an interactive shell allocation:
           ```bash
-          qrsh -q interactive.q -l mem_free=350G
+          qrsh -q interactive.q -l mem_free=350G          # Add -pe sge_pe 20 if more cores are needed
           ```
        3. Activate the appropriate Python environment (`/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python`) on the allocated host. Never run compute directly on `lnx201` and do not SSH directly into compute nodes like `lnx308`.
    - > [!WARNING]
@@ -83,28 +85,28 @@ If unattended authentication fails:
      /nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python
      ```
      The diagnostic visualizer (`slice_visualizer.py`) automatically re-executes itself inside this environment to leverage `nxs_analysis_tools.plot_slice()` with dynamic crystallographic skew angles (e.g. `skew_angle=60°` for hexagonal $HK$). All diagnostic slice plots enforce default integer-aligned ticks and crystallographic grid lines reflecting the exact `skew_angle`.
-4. **Headless Execution**:
+5. **Headless Execution**:
    - Always set `matplotlib.use("Agg")` prior to importing `pyplot` to prevent display connection errors during remote runs.
-5. **NeXus Memory Configuration**:
+6. **NeXus Memory Configuration**:
    - NeXus default memory slab limit is 2,000 MB. In all scripts handling stacks or 3D volumes, raise the limit immediately:
      ```python
      import nexusformat.nexus as nx
      nx.nxsetmemory(100000)  # 100 GB
      ```
-6. **Real-Time Log Streaming & Unbuffered Execution (`python -u`)**:
+7. **Real-Time Log Streaming & Unbuffered Execution (`python -u`)**:
    - Long-running reduction and conversion jobs (which process thousands of frames over 30–60+ minutes) must always be executed in unbuffered mode (`/nfs/chess/sw/anaconda3_jpcr/bin/python -u`).
    - Orchestrator wrappers must never use `subprocess.run(stdout=subprocess.PIPE)`, which traps stdout in memory until exit. Always use `subprocess.Popen` with line-by-line streaming and `flush=True` so that real-time progress updates (e.g. `Loaded frame X...`) stream immediately to cluster log files for user inspection.
-7. **Strict Data Safety: NEVER Delete Any `.nxs` Files**:
+8. **Strict Data Safety: NEVER Delete Any `.nxs` Files**:
    - > [!CAUTION]
    - > **Mandatory Data Protection Policy**: Under no circumstances should the agent or user delete, remove (`os.remove`, `rm`), or overwrite any `.nxs` files (`stack*.nxs`, `ormatrix_*.nxs`, `1rot_hkli*.nxs`, `3rot_hkli*.nxs`, etc.).
    - > Synchrotron raw CBF stacks and reciprocal space volumes represent irreplaceable beamtime and compute resources.
    - > **Automatic Integer Suffixing**: The legacy reduction scripts (`Pil6M_HKLConv_3D_2022_1rot.py` and `3rot.py`) natively check `while os.path.exists(workingdir + file_name):` and automatically append an integer suffix (`1rot_hkli_1.nxs`, `1rot_hkli_2.nxs`, etc.) if a target file already exists.
    - > If re-running conversion with different limits or forced modes (`--force-hkl`), always allow the pipeline to generate a newly suffixed file rather than deleting prior reconstructions.
-8. **Mandatory Lazy Slicing Protocol (No Eager Full-Volume Reads)**:
+9. **Mandatory Lazy Slicing Protocol (No Eager Full-Volume Reads)**:
    - Accessing hierarchical NeXus attributes (such as `data = nx_obj.entry.data` or `counts = data.counts`) is purely a lazy tree traversal that maintains `_value = None` without loading array data into RAM.
    - Slicing 3D reciprocal space volumes for cross-sectional visualization or diagnostic cuts must strictly be performed lazily via hyperslab indexing (e.g. `counts[:, :, slice_span]` or `data[:, :, 0.0]`), reading only the targeted 2D hyperslab directly from disk via HDF5 chunking.
    - **Never** call `.nxdata` or `np.asarray` on an unsliced 3D dataset, and never pass an unsliced 3D `NXdata` to `plot_slice(data, sum_axis=...)` (which triggers `raw_data = data.nxsignal.nxdata` internally, causing out-of-memory aborts on cluster nodes).
-9. **Predicted Finish-Time Job Monitoring & Wakeup Protocol**:
+10. **Predicted Finish-Time Job Monitoring & Wakeup Protocol**:
    - **Prohibition on Fixed/Arbitrary Interval Timers**: Never schedule check timers using arbitrary, fixed intervals (such as blind 15-minute or 30-minute intervals). Arbitrary intervals wake the agent up prematurely or mid-computation without providing meaningful completion milestones.
    - **Dynamic Rate Estimation**: The agent must dynamically calculate the predicted finish time based on the measured execution rate of the running step:
      - *CBF Stacking*: Compute rate from loaded frames: $\text{rate} = \Delta N / \Delta t \approx 2\text{--}3\text{ frames/s}$. Estimate remaining time:
@@ -265,7 +267,7 @@ For environments where streaming is not deployed or monolithic disk stacks are e
 1. **Stack Scans**: `stack_em_all.py` or `fast_stacker.py` $\rightarrow$ `stack1.nxs`, `stack2.nxs`, `stack3.nxs` (18–35 GB each).
 2. **Solve Orientation**: `orm_solver.py` via basinhopping on `stack1.nxs` $\rightarrow$ `ormatrix_auto.nxs`.
 3. **Convert Volumes**: `Pil6M_HKLConv_3D_2022_1rot.py` $\rightarrow$ `1rot_hkli.nxs` or `3rot.py` $\rightarrow$ `3rot_hkli.nxs`.
-4. **Clean Scratch**: Once converted, delete monolithic `stack*.nxs` files to reclaim disk space.
+4. **Disk Footprint**: Prefer the Zero-Stack Streaming Engine (`stream_hkl.py`) to avoid creating 18–35 GB `stack*.nxs` files altogether. Never delete existing `.nxs` files (see Rule 8).
 
 ### 4.3 Peak Finding Strategies in `orm_solver.py` (`--use-local-max` vs. Legacy Thresholding)
 

@@ -1,6 +1,6 @@
-# Global Assistant Rules (`GEMINI.md`)
+# Repository Assistant Rules (`GEMINI.md`)
 
-This file defines global guidelines and constraints that apply across all projects and workspaces.
+This file defines operational rules and constraints for working with the **`chess-qm2-ai-skills`** repository and CLASSE/CHESS compute infrastructure. For detailed cluster topology, Grid Engine queues, and designated Python environments, see the canonical [CLASSE Cluster & Grid Engine Policy](docs/classe-cluster-policy.md).
 
 ---
 
@@ -57,19 +57,27 @@ The login node is strictly restricted to:
 - Reading/editing configuration files, job scripts, and logs (`cat`, `head`, `tail`, `grep`, `nano`)
 - Git operations (`git status`, `git pull`, `git commit`, `git push`)
 - Cluster monitoring (`qstat`, `qhost`, streaming logs via `tail -f`)
-- Submitting batch jobs to Sun Grid Engine (`qsub`)
+- Submitting batch jobs to Sun Grid Engine (`qsub`, including array throttling `-tc <N>` and job dependencies `-hold_jid <job_id>`)
 
-### 3.3 Mandatory Execution Protocol
+### 3.3 Mandatory Execution Protocol & Designated Python Interpreters
+
+Apply the repository-wide [CLASSE Cluster & Grid Engine Policy](docs/classe-cluster-policy.md) to every CLASSE batch and interactive job.
+
 1. **Batch Compute via Sun Grid Engine (`qsub`)**:
-   All data processing pipelines must be packaged as bash wrapper scripts and submitted to SGE:
-   - **AVX2 Compute Nodes**: `qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=120G -pe sge_pe 24/32 script.sh`
-   - **Dedicated GPU Compute**: `qsub -l cuda_free=1 script.sh` (targeting `lnx4428`)
+   All data processing pipelines must be packaged as bash wrapper scripts and submitted to SGE using the standard CHESS queues and resources (at least `mem_free=200G` and `-pe sge_pe 16` on one host):
+   - **AVX2 Compute Nodes**: `qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=200G -pe sge_pe 24 script.sh` (or `-pe sge_pe 16` with `-tc 3` and `-hold_jid <job_id>` for array indexing jobs)
+   - **Dedicated GPU Compute**: Verify `qstat -f -q '*@lnx4428*'` and `qhost -h lnx4428 -F mem_free,cuda_free,cuda_total` first; when `all.q@lnx4428` is enabled and `cuda_free >= 1`, submit `qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 script.sh` (targeting `lnx4428`)
 2. **Interactive Worker Sessions (`qrsh` / `qlogin`)**:
    If step-by-step interactive debugging or immediate visual inspection is strictly required, request an interactive compute worker slot:
    ```bash
-   qrsh -q interactive.q -l mem_free=64G -pe sge_pe 8
+   qrsh -q interactive.q -l mem_free=350G          # Add -pe sge_pe 20 if more cores are needed
    ```
    Execute the interactive workflow **only after the interactive shell session opens on the allocated worker node** (`lnx307`, `lnx308`, etc.). Never execute directly in the initial `lnx201` shell.
+3. **Designated Remote Python Interpreters** (immutable environments; never `pip install`):
+   - **Scientific / HDF5 / NeXus / pyFAI**: `/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python` (do not use bare system `python3` on `lnx201`, which lacks `h5py` and analysis packages).
+   - **DIALS (`dxtbx`, `scitbx`)**: Source `/nfs/chess/sw/dials_sgomezalvarado/dials_env.sh` and run `dials.python`.
+4. **Remote Data Discovery & Transfers (`Globus`)**:
+   For checking transfer state or inspecting available CLASSE and destination directories without touching SSH or moving large volumes, consult [`chess-globus-transfer/SKILL.md`](chess-globus-transfer/SKILL.md).
 
 ---
 
@@ -89,5 +97,5 @@ The login node is strictly restricted to:
      ```
   3. **Direct Execution / Dispatch**: Set permissions and execute or submit the remote file cleanly:
      ```bash
-     ssh lnx201 "chmod +x /path/to/remote/destination.sh && qsub /path/to/remote/destination.sh"
+     ssh lnx201 "chmod +x /path/to/remote/destination.sh && qsub -q all.q -l mem_free=200G -pe sge_pe 16 /path/to/remote/destination.sh"
      ```

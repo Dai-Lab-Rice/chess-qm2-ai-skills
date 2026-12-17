@@ -1,15 +1,15 @@
 #!/bin/bash
 #$ -N dials_stage1
 #$ -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*'
-#$ -l mem_free=64G
+#$ -l mem_free=200G
 #$ -pe sge_pe 24
 #$ -j y
 #$ -o dials_stage1.log
 
 set -e
-export OMP_NUM_THREADS=${NSLOTS:-24}
-export MKL_NUM_THREADS=${NSLOTS:-24}
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 
+NIGHTLY_PYTHON="/nfs/chess/sw/anaconda3_sgomezalvarado_nightly/bin/python"
 DIALS_ENV="/nfs/chess/sw/dials_sgomezalvarado/dials_env.sh"
 SKILLS_DIR="$HOME/.gemini/config/skills/chess-dials-reduction"
 
@@ -31,24 +31,27 @@ echo "Work Dir: $WORK_DIR"
 echo "Raw Dir: $RAW_DIR"
 echo "PONI: $PONI_FILE"
 
-CMD="python3 $SKILLS_DIR/scripts/orchestrate_dials.py stage1 \
-    --work-dir \"$WORK_DIR\" \
-    --raw-dir \"$RAW_DIR\" \
-    --poni-file \"$PONI_FILE\" \
-    --dials-env \"$DIALS_ENV\" \
-    --nproc ${NSLOTS:-24}"
+ARGS=(
+    "$SKILLS_DIR/scripts/orchestrate_dials.py" stage1
+    --work-dir "$WORK_DIR"
+    --raw-dir "$RAW_DIR"
+    --poni-file "$PONI_FILE"
+    --dials-env "$DIALS_ENV"
+    --python-exec "$NIGHTLY_PYTHON"
+    --nproc "${NSLOTS:-24}"
+)
 
 if [ -n "$EDF_MASK" ]; then
-    CMD="$CMD --edf-mask \"$EDF_MASK\""
+    ARGS+=(--edf-mask "$EDF_MASK")
 fi
 if [ -n "$UNIT_CELL" ]; then
-    CMD="$CMD --unit-cell \"$UNIT_CELL\""
+    ARGS+=(--unit-cell "$UNIT_CELL")
 fi
 if [ -n "$SPACE_GROUP" ]; then
-    CMD="$CMD --space-group \"$SPACE_GROUP\""
+    ARGS+=(--space-group "$SPACE_GROUP")
 fi
 
-eval $CMD
+"$NIGHTLY_PYTHON" -u "${ARGS[@]}"
 
 echo "=== DIALS Stage 1 Completed Successfully ==="
 date

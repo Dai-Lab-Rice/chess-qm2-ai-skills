@@ -9,6 +9,8 @@ description: >-
 
 # 1D Reciprocal Space Linecuts Skill (`reciprocal-space-linecuts`)
 
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; interactive `qrsh -q interactive.q -l mem_free=350G`).
+
 This skill provides operational procedures, coordinate ordering rules, and copy-paste-ready recipes for extracting 1D intensity linecuts from 3D reciprocal space volumes using `nxs_analysis_tools.Scissors`.
 
 ---

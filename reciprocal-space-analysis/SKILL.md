@@ -11,6 +11,8 @@ description: >-
 
 # 3D Reciprocal Space Analysis Master Skill (`reciprocal-space-analysis`)
 
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; interactive `qrsh -q interactive.q -l mem_free=350G`).
+
 This skill provides comprehensive guidelines, mathematical formulas, and operational best practices for analyzing, indexing, comparing, and visualizing 3D reciprocal space diffraction datasets (e.g., from CHESS ID4B/QM2 beamlines or similar synchrotron/neutron facilities) using `nxs_analysis_tools`.
 
 ---
@@ -46,7 +48,7 @@ ssh -o BatchMode=yes -o ConnectTimeout=15 <username>@lnx201.classe.cornell.edu '
 
 If unattended authentication fails:
 1. Explain that a password or Duo login in a separate terminal will **not** automatically authenticate later commands run by the agent or background subprocesses.
-2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](references/ssh-first-use.md) before creating a key or installing its public half.
+2. Offer to set up a dedicated local Ed25519 SSH key (`~/.ssh/id_ed25519_classe`), or use another authentication method approved by the facility. Consult the [SSH First-Time Setup & Non-Interactive Access Guide](../docs/ssh-first-use.md) before creating a key or installing its public half.
 3. Obtain the user's choice of passphrase protection. Prefer an existing, supported SSH agent for a protected key; use a key without a passphrase only when the user explicitly chooses that option. Reuse suitable existing keys and configuration rather than overwriting them.
 4. Keep the private key on the user's computer. Install only the public key on the user's remote account, preserving all existing authorized-key entries. Have the user enter any password or second factor directly in an interactive terminal, rather than in chat or a script. (For Windows users, use the safe Base64-encoded installation script in the guide to avoid PowerShell quoting bugs and CRLF line ending corruption).
 5. Complete setup only after a fresh `BatchMode=yes` connection succeeds and returns `CHESS_SSH_OK`. Key creation, an installation-success message, or a working interactive login alone is insufficient.
@@ -134,7 +136,7 @@ Because NXRefine and Legacy CHESS data structures use different axis ordering co
   scissors.cut_data(center=(-0.5, 0.0, 0.0), window=(0.25, 0.2, 0.2))
   ```
 
-### 3.5 Temperature Series Discovery & Normalization
+### 3.5 Temperature Series Discovery, Scan Provenance & Lattice Metadata
 - Temperature keys can appear as integers (`15`), floats (`15.5`), or filesystem string notation (`'15p5'`).
 - `TempDict` provides transparent polymorphic access:
   ```python
@@ -142,6 +144,7 @@ Because NXRefine and Legacy CHESS data structures use different axis ordering co
   ```
 - **Discovery**: Always discover temperatures dynamically using `sample.find_temperatures()`.
 - **Loading**: Use `sample.load_datasets(temperatures=[...])`.
+- **Scan Provenance & Lightweight NXRefine Unit-Cell Extraction**: Never assume scan intent (exposure time, rotation count, or bad-scan retries) from temperature folder names alone—verify SPEC headers and beamtime logs. For NXRefine scalar lattice parameters (`/entry/sample/unitcell_*` and `/f1/instrument/detector/orientation_matrix`) without loading 3D volumes, see [`chess-nxrefine`](../chess-nxrefine/SKILL.md).
 
 ### 3.6 Colormaps, LogNorm & True Physical Aspect Ratio Calibration
 - **LogNorm Cutoffs**: In `plot_slice(..., logscale=True)`, set `vmin > 0` (e.g. `vmin=1, vmax=1e4`) to avoid `LogNorm` errors on zero or negative masked counts.

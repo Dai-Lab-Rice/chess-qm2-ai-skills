@@ -10,6 +10,8 @@ description: >-
 
 # Reciprocal Space Animation Skill (`reciprocal-space-animation`)
 
+> For any CLASSE batch submission, follow the canonical [CLASSE Cluster & Grid Engine Policy](../docs/classe-cluster-policy.md) (`-q all.q -l mem_free=200G -pe sge_pe 16` minimum; interactive `qrsh -q interactive.q -l mem_free=350G`).
+
 This skill provides operational standards, memory management protocols, and copy-paste-ready recipes for animating 3D reciprocal space volumes and temperature series into GIF or MP4 media using `matplotlib.animation` or `imageio`.
 
 ---

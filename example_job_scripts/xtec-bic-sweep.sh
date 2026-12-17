@@ -3,7 +3,9 @@
 #$ -N xtec_bic_sweep
 #$ -cwd
 #$ -j y
-#$ -l cuda_free=1
+#$ -q all.q
+#$ -l mem_free=200G,cuda_free=1
+#$ -pe sge_pe 16
 #$ -o qsub_xtec_bic.log
 
 # ==============================================================================
