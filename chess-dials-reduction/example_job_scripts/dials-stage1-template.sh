@@ -1,6 +1,6 @@
 #!/bin/bash
 #$ -N dials_stage1
-#$ -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*'
+#$ -q all.q
 #$ -l mem_free=200G
 #$ -pe sge_pe 24
 #$ -j y

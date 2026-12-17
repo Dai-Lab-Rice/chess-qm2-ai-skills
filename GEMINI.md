@@ -65,7 +65,7 @@ Apply the repository-wide [CLASSE Cluster & Grid Engine Policy](docs/classe-clus
 
 1. **Batch Compute via Sun Grid Engine (`qsub`)**:
    All data processing pipelines must be packaged as bash wrapper scripts and submitted to SGE using the standard CHESS queues and resources (at least `mem_free=200G` and `-pe sge_pe 16` on one host):
-   - **AVX2 Compute Nodes**: `qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=200G -pe sge_pe 24 script.sh` (or `-pe sge_pe 16` with `-tc 3` and `-hold_jid <job_id>` for array indexing jobs)
+   - **CPU Batch Compute**: `qsub -q all.q -l mem_free=200G -pe sge_pe 16 script.sh` (request `-pe sge_pe 24` or `32` for heavy reduction/DIALS; add `-tc 3` and `-hold_jid <job_id>` for array jobs)
    - **Dedicated GPU Compute**: Verify `qstat -f -q '*@lnx4428*'` and `qhost -h lnx4428 -F mem_free,cuda_free,cuda_total` first; when `all.q@lnx4428` is enabled and `cuda_free >= 1`, submit `qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 script.sh` (targeting `lnx4428`)
 2. **Interactive Worker Sessions (`qrsh` / `qlogin`)**:
    If step-by-step interactive debugging or immediate visual inspection is strictly required, request an interactive compute worker slot:

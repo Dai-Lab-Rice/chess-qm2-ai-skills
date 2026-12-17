@@ -10,9 +10,9 @@ All scripts execute unbuffered Python (`python -u`) so job execution logs can be
 
 | Script | Target Hardware / Queue | Purpose & Operational Phase |
 | :--- | :--- | :--- |
-| [`legacy-reduction-FeTe2-5A-281-fastpath.sh`](./legacy-reduction-FeTe2-5A-281-fastpath.sh) | `all.q@lnx307*,lnx311*,lnx312*,lnx313*`<br>(AVX2 CPU, 32 cores, 200 GB RAM) | **Phase 1: Warm Reference Fast-Path Reduction**: Stacks raw Pilatus CBF frames into `stack1.nxs`, runs headless orientation matrix (ORM) basinhopping, converts 1-rotation reciprocal volume (`1rot_hkli.nxs`), and renders diagnostic cross-sectional slices (`HK0`, `H0L`, `0KL`). |
-| [`legacy-reduction-FeTe2-5A-batch.sh`](./legacy-reduction-FeTe2-5A-batch.sh) | `all.q@lnx307*,lnx311*,lnx312*,lnx313*`<br>(AVX2 CPU, 32 cores, 200 GB RAM) | **Phase 2: Temperature-Series Batch Reduction**: Iterates over all remaining temperature points for the sample, reusing the verified orientation matrix from `--ref-temp` without re-solving. |
-| [`xtec-prep-batch.sh`](./xtec-prep-batch.sh) | `all.q@lnx307*,lnx311*,lnx312*,lnx313*`<br>(AVX2 CPU, 16 cores, 200 GB RAM) | **Stage 0: 4D XTEC Dataset Compilation**: Non-interactive batch wrapper for compiling 3D reciprocal volumes into 4D `xtec_data.nxs` with stub pre-validation and modal exposure filtering. Reserved for automated/agentic runs where `qrsh` hangs on Kerberos prompts. |
+| [`legacy-reduction-FeTe2-5A-281-fastpath.sh`](./legacy-reduction-FeTe2-5A-281-fastpath.sh) | `all.q`<br>(32 cores, 200 GB RAM) | **Phase 1: Warm Reference Fast-Path Reduction**: Stacks raw Pilatus CBF frames into `stack1.nxs`, runs headless orientation matrix (ORM) basinhopping, converts 1-rotation reciprocal volume (`1rot_hkli.nxs`), and renders diagnostic cross-sectional slices (`HK0`, `H0L`, `0KL`). |
+| [`legacy-reduction-FeTe2-5A-batch.sh`](./legacy-reduction-FeTe2-5A-batch.sh) | `all.q`<br>(32 cores, 200 GB RAM) | **Phase 2: Temperature-Series Batch Reduction**: Iterates over all remaining temperature points for the sample, reusing the verified orientation matrix from `--ref-temp` without re-solving. |
+| [`xtec-prep-batch.sh`](./xtec-prep-batch.sh) | `all.q`<br>(16 cores, 200 GB RAM) | **Stage 0: 4D XTEC Dataset Compilation**: Non-interactive batch wrapper for compiling 3D reciprocal volumes into 4D `xtec_data.nxs` with stub pre-validation and modal exposure filtering. Reserved for automated/agentic runs where `qrsh` hangs on Kerberos prompts. |
 | [`xtec-gpu-clustering.sh`](./xtec-gpu-clustering.sh) | `lnx4428` via `all.q`, `mem_free=200G,cuda_free=1`, `sge_pe 16`<br>(NVIDIA Titan RTX, 24 GB VRAM) | **Autonomous End-to-End XTEC-GPU Workflow**: Runs Phase 1 & 2 (streamed BIC sweep across $k = 2 \dots 14$), automatically determines optimal $k^* = \operatorname{argmin}_k \text{BIC}(k)$, and executes Phase 3 (final GMM clustering with reordering) in a single GPU reservation. |
 | [`xtec-bic-sweep.sh`](./xtec-bic-sweep.sh) | `lnx4428` via `all.q`, `mem_free=200G,cuda_free=1`, `sge_pe 16`<br>(NVIDIA Titan RTX, 24 GB VRAM) | **Standalone BIC Model Selection Sweep**: Executes only the BIC sweep ($k = 2 \dots 14$) with `--streamed-preprocess` for exploratory model complexity analysis. |
 
@@ -26,7 +26,7 @@ All scripts execute unbuffered Python (`python -u`) so job execution logs can be
 Run this first on your warmest/reference temperature dataset to obtain the initial orientation matrix:
 
 ```bash
-qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
+qsub -q all.q \
      -l mem_free=200G \
      -pe sge_pe 32 \
      legacy-reduction-FeTe2-5A-281-fastpath.sh
@@ -36,7 +36,7 @@ qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
 Once the reference orientation matrix and diagnostic slice figures have been verified, submit the batch job to process all remaining temperatures:
 
 ```bash
-qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' \
+qsub -q all.q \
      -l mem_free=200G \
      -pe sge_pe 32 \
      legacy-reduction-FeTe2-5A-batch.sh

@@ -9,8 +9,7 @@ This document is the **single source of truth** for CLASSE compute cluster etiqu
 | Node Class | Host / Queue Target | Role & Hardware Profile | Permitted Execution Protocol |
 | :--- | :--- | :--- | :--- |
 | **Login Gateway** | `lnx201.classe.cornell.edu` | Shell sessions, file editing, git, `qstat`/`qhost`, job dispatch (`qsub`). **No compute.** | `ssh <user>@lnx201.classe.cornell.edu`. Never run data reduction, DIALS, slicing, or ML here. |
-| **Batch CPU Nodes (General)** | `all.q` | General CHESS batch jobs (NXRefine, 4D prep, analysis). | `qsub -q all.q -l mem_free=200G -pe sge_pe 16 <script>.sh` |
-| **Batch CPU Nodes (AVX2 Pool)** | `all.q@lnx307*`<br>`all.q@lnx311*`<br>`all.q@lnx312*`<br>`all.q@lnx313*` | Heavy raw reduction (`libhkl.so` requires AVX2), Pilatus CBF streaming/stacking, DIALS indexing/integration. (`lnx307`: 56T/377G; `lnx311–313`: 96T/755G). | `qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=200G -pe sge_pe 24 <script>.sh` (or `16` slots with `-tc 3` for array jobs). |
+| **Batch CPU Nodes** | `all.q` | All CHESS batch CPU jobs: legacy/streaming reduction (`hkl.py` auto-compiles portable x86-64 `libhkl`), NXRefine, DIALS indexing/integration, 4D XTEC prep, analysis. | `qsub -q all.q -l mem_free=200G -pe sge_pe 16 <script>.sh` (use `24` or `32` slots when needed; `-tc 3` for array jobs). |
 | **Interactive Analysis Nodes** | `interactive.q` | Downstream analysis (`nxs_analysis_tools`), 2D slicing, 1D linecuts, 4D XTEC prep (`to_xtec`), LaTeX compilation. | `qrsh -q interactive.q -l mem_free=350G` (add `-pe sge_pe 20` if more cores are needed). Never SSH directly to compute nodes (e.g. `lnx308`). |
 | **Dedicated CUDA GPU Node** | `lnx4428.classe.cornell.edu` | XTEC-GPU clustering, PyTorch, `torchgmm`. **NVIDIA Titan RTX (24 GB VRAM), 24 cores / 48 threads, 251 GB RAM.** | Run GPU pre-flight check first (Section 2.2), then `qsub -q all.q -l mem_free=200G,cuda_free=1 -pe sge_pe 16 <script>.sh`. |
 
@@ -20,17 +19,15 @@ This document is the **single source of truth** for CLASSE compute cluster etiqu
 
 ### 2.1 Standard Batch Baseline
 Every CLASSE batch job submitted by a CHESS skill must:
-- Target `all.q` (or a narrower `all.q@host*` restriction where AVX2 or host affinity is required).
+- Target `all.q` (no host pinning required; `-l mem_free=200G -pe sge_pe 16` already selects high-memory multi-core hosts, and `hkl.py` auto-builds a portable x86-64 `libhkl`).
 - Request at least **200 GB** free host memory (`-l mem_free=200G`).
 - Request at least **16 slots on one host** (`-pe sge_pe 16`; request 24 or 32 slots when needed).
 - Specify these options in the script (`#$`) or on the `qsub` command line.
 
 ```bash
-# General batch job
+# Standard batch job (16, 24, or 32 slots as needed)
 qsub -q all.q -l mem_free=200G -pe sge_pe 16 job.sh
-
-# AVX2-restricted batch job (legacy libhkl.so / DIALS)
-qsub -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*' -l mem_free=200G -pe sge_pe 24 job.sh
+qsub -q all.q -l mem_free=200G -pe sge_pe 24 job.sh
 
 # Throttled array job chained behind an earlier job
 qsub -t 1-17 -tc 3 -hold_jid <job_id> array_job.sh

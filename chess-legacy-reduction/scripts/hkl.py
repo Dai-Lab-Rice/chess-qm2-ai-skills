@@ -9,6 +9,9 @@ Filename: hkl.py
 import numpy as np
 import ctypes as ct
 import os
+import platform
+import shutil
+import subprocess
 import sys
 import time
 from nexusformat.nexus import *
@@ -16,25 +19,63 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-# loads the c module
-_libhkl = None
-lib_dirs = [
-    SCRIPT_DIR,
-    os.environ.get("CHESS_LEGACY_CODEBASE", ""),
-    "/nfs/chess/id4baux/2026-2/gomez-al-4850-a/StevenGomezAlvarado_Codebase/",
-]
-for d in lib_dirs:
-    if d and os.path.isdir(d):
+
+def _load_or_build_libhkl():
+    """Load a portable x86-64 libhkl shared library, auto-compiling from hkl.c if needed."""
+    arch = platform.machine().lower() or "unknown"
+    ext = "dylib" if sys.platform == "darwin" else "so"
+    portable_name = f"libhkl_portable_{arch}.{ext}"
+    src_path = os.path.join(SCRIPT_DIR, "hkl.c")
+    cache_dir = os.path.join(os.path.expanduser("~"), ".cache", "chess_hkl")
+
+    # 1. Reuse existing up-to-date portable build if present
+    src_mtime = os.path.getmtime(src_path) if os.path.isfile(src_path) else 0.0
+    for candidate_dir in (SCRIPT_DIR, cache_dir):
+        candidate = os.path.join(candidate_dir, portable_name)
+        if os.path.isfile(candidate) and os.path.getmtime(candidate) >= src_mtime:
+            try:
+                return ct.CDLL(candidate)
+            except OSError:
+                pass
+
+    # 2. Auto-compile portable shared library from hkl.c (no AVX2-only instructions)
+    compiler = shutil.which("gcc") or shutil.which("cc")
+    if compiler and os.path.isfile(src_path):
+        target_dir = SCRIPT_DIR if os.access(SCRIPT_DIR, os.W_OK) else cache_dir
         try:
-            _libhkl = np.ctypeslib.load_library("libhkl", d)
-            break
+            os.makedirs(target_dir, exist_ok=True)
+            target_path = os.path.join(target_dir, portable_name)
+            tmp_path = os.path.join(target_dir, f".{portable_name}.{os.getpid()}.tmp")
+            cmd = [compiler, "-O3", "-fPIC", "-shared", "-fopenmp"]
+            if arch in ("x86_64", "amd64"):
+                cmd.append("-march=x86-64")
+            cmd.extend(["-o", tmp_path, src_path, "-lm"])
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if res.returncode == 0 and os.path.isfile(tmp_path):
+                os.replace(tmp_path, target_path)
+                return ct.CDLL(target_path)
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
         except OSError:
             pass
-if _libhkl is None:
-    try:
-        _libhkl = np.ctypeslib.load_library("libhkl", SCRIPT_DIR)
-    except Exception:
-        pass
+
+    # 3. Fallback to pre-compiled libhkl.so in standard locations
+    lib_dirs = [
+        SCRIPT_DIR,
+        os.environ.get("CHESS_LEGACY_CODEBASE", ""),
+        "/nfs/chess/id4baux/2026-2/gomez-al-4850-a/StevenGomezAlvarado_Codebase/",
+    ]
+    for d in lib_dirs:
+        if d and os.path.isdir(d):
+            try:
+                return np.ctypeslib.load_library("libhkl", d)
+            except OSError:
+                pass
+    return None
+
+
+# loads the c module
+_libhkl = _load_or_build_libhkl()
 
 
 if _libhkl is not None:

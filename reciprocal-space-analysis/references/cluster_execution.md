@@ -10,7 +10,7 @@ Per [`GEMINI.md`](../../GEMINI.md), all remote Python and Conda environments on 
 
 In the CLASSE cluster environment, strictly differentiate between node classes:
 - **`lnx201`** is a **login node** intended exclusively for editing files, monitoring jobs, git operations, and light shell tasks. **Never run compute here.**
-- **`all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*`** are **AVX2-capable batch compute nodes** reserved for raw data reduction and 3D lattice reconstruction via `qsub`.
+- **`all.q`** are **batch CPU compute nodes** for raw data reduction, DIALS, NXRefine, and 3D lattice reconstruction via `qsub` (`-l mem_free=200G -pe sge_pe 16` minimum).
 - **Interactive Compute Nodes (`interactive.q`)**: For downstream analysis (`nxs_analysis_tools`, diagnostic reciprocal space slicing, linecuts, LaTeX PDF compilation).
 - **`lnx4428`** is a **dedicated CUDA GPU compute node** (NVIDIA Titan RTX, 24 GB VRAM) for machine learning, clustering (`XTEC-GPU`), and PyTorch workloads. Python: `/nfs/chess/sw/qm2_XTEC312/bin/python`. (See `xtec-gpu-analysis` skill).
 
@@ -32,7 +32,7 @@ In the CLASSE cluster environment, strictly differentiate between node classes:
       ```
 
 2. **Automated / Agentic Sessions (Mandatory `qsub` Batch Submission)**:
-   In automated SSH sessions from local tools, `qrsh` spawns an SSH/rsh connection to worker nodes that prompts for Kerberos passwords (`Password for <user>@CLASSE.CORNELL.EDU:`), causing unattended commands to hang. Automated agents must submit short-lived SGE batch wrappers via `qsub` (200 GB RAM, AVX2 pool) and stream stdout/stderr via `tail -f <log>`.
+   In automated SSH sessions from local tools, `qrsh` spawns an SSH/rsh connection to worker nodes that prompts for Kerberos passwords (`Password for <user>@CLASSE.CORNELL.EDU:`), causing unattended commands to hang. Automated agents must submit short-lived SGE batch wrappers via `qsub` (`all.q`, `mem_free=200G`, `sge_pe 16` minimum) and stream stdout/stderr via `tail -f <log>`.
 
 3. **Mandatory "Show-Before-Submit" Verification Gate**:
    > [!IMPORTANT]

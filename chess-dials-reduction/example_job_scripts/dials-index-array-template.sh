@@ -1,6 +1,6 @@
 #!/bin/bash
 #$ -N dials_index_array
-#$ -q 'all.q@lnx307*,all.q@lnx311*,all.q@lnx312*,all.q@lnx313*'
+#$ -q all.q
 #$ -l mem_free=200G
 #$ -pe sge_pe 16
 #$ -tc 3
